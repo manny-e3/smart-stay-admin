@@ -10,6 +10,11 @@ import {
   WifiOff,
   MapPin,
   X,
+  Thermometer,
+  Droplets,
+  Gauge,
+  Wind,
+  BatteryCharging,
 } from 'lucide-react'
 import dustbinService from '../services/dustbinService'
 import { onSocketEvent } from '../services/socket'
@@ -341,6 +346,71 @@ export default function CentralDustbinView() {
                         {bin.lastSeenAt ? new Date(bin.lastSeenAt).toLocaleTimeString() : 'Never'}
                       </span>
                     </div>
+                  </div>
+                </div>
+
+                {/* Environment, Air Quality & Battery Health */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="p-3 rounded-xl bg-[#F9F9F7] border border-[#E5E7EB]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#64748B] uppercase">
+                      <Thermometer className="w-3.5 h-3.5 text-[#DC2626]" />
+                      <span>Temp</span>
+                    </div>
+                    <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
+                      {bin.temperature != null ? `${Number(bin.temperature).toFixed(1)} °C` : '-- °C'}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F9F9F7] border border-[#E5E7EB]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#64748B] uppercase">
+                      <Droplets className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <span>Humidity</span>
+                    </div>
+                    <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
+                      {bin.humidity != null ? `${Number(bin.humidity).toFixed(1)}%` : '--%'}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F9F9F7] border border-[#E5E7EB]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#64748B] uppercase">
+                      <Gauge className="w-3.5 h-3.5 text-[#7C3AED]" />
+                      <span>Pressure</span>
+                    </div>
+                    <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
+                      {bin.pressure != null ? `${Number(bin.pressure).toFixed(1)} hPa` : '-- hPa'}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F9F9F7] border border-[#E5E7EB]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#64748B] uppercase">
+                      <Wind className="w-3.5 h-3.5 text-[#059669]" />
+                      <span>Air Quality</span>
+                    </div>
+                    <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1 truncate">
+                      {bin.airQuality ? `${bin.airQuality}` : '--'}
+                      {bin.gasResistance != null ? ` (${Number(bin.gasResistance).toFixed(0)}kΩ)` : ''}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#F9F9F7] border border-[#E5E7EB] col-span-2 sm:col-span-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#64748B] uppercase">
+                      <BatteryCharging className={`w-3.5 h-3.5 ${
+                        bin.batteryHealth === 'Low' ? 'text-[#DC2626]' : 'text-[#059669]'
+                      }`} />
+                      <span>Battery</span>
+                    </div>
+                    <div className={`font-headline font-bold text-sm mt-1 truncate ${
+                      bin.batteryHealth === 'Low' ? 'text-[#DC2626]' : 'text-[#0B1F3A]'
+                    }`}>
+                      {bin.batteryHealth
+                        ? `${bin.batteryHealth}${bin.batteryPercentage != null ? ` (${bin.batteryPercentage}%)` : ''}`
+                        : '--'}
+                    </div>
+                    {bin.batteryVoltage != null && (
+                      <div className="text-[10px] font-mono text-[#64748B]">
+                        {Number(bin.batteryVoltage).toFixed(2)} V
+                      </div>
+                    )}
                   </div>
                 </div>
 

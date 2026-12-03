@@ -33,6 +33,7 @@ import {
   Sliders,
   DollarSign,
   Plus,
+  BatteryCharging,
   Radio,
   Volume2,
   Cpu,
@@ -934,6 +935,41 @@ export default function RoomDetailPage({
               </div>
               <span className="font-mono text-[11px] text-[#64748B] shrink-0">
                 Level: {linkedHubId && currentRoom.smokeValue != null ? `${currentRoom.smokeValue} ADC` : '-- ADC'} (Threshold: 1800)
+              </span>
+            </div>
+
+            {/* Backup Battery Health Bar */}
+            <div className={`mt-2.5 p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs ${
+              !isHubOnline || currentRoom.batteryHealth == null
+                ? 'bg-[#F9F9F7] border-[#E5E7EB] text-[#64748B]'
+                : currentRoom.batteryHealth === 'Low' || currentRoom.lowBattery
+                ? 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626] font-bold'
+                : currentRoom.batteryHealth === 'Fair'
+                ? 'bg-[#FEF3C7] border-[#FDE68A] text-[#B45309] font-semibold'
+                : 'bg-[#F9F9F7] border-[#E5E7EB] text-[#0B1F3A]'
+            }`}>
+              <div className="flex items-center gap-2">
+                <BatteryCharging className={`w-4 h-4 shrink-0 ${
+                  !isHubOnline || currentRoom.batteryHealth == null
+                    ? 'text-slate-400'
+                    : currentRoom.batteryHealth === 'Low' || currentRoom.lowBattery
+                    ? 'text-[#DC2626]'
+                    : currentRoom.batteryHealth === 'Fair'
+                    ? 'text-[#D97706]'
+                    : 'text-[#059669]'
+                }`} />
+                <span>
+                  {!linkedHubId
+                    ? 'Backup Battery: Offline (Controller Unlinked)'
+                    : !isHubOnline
+                    ? 'Backup Battery: Offline (Waiting for hardware)'
+                    : currentRoom.batteryHealth == null
+                    ? 'Backup Battery: No battery connected (Mains / USB)'
+                    : `Backup Battery: ${currentRoom.batteryHealth}${currentRoom.batteryPercentage != null ? ` (${currentRoom.batteryPercentage}%)` : ''}`}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                Voltage: {isHubOnline && currentRoom.batteryVoltage != null ? `${Number(currentRoom.batteryVoltage).toFixed(2)} V` : '-- V'}
               </span>
             </div>
           </div>
