@@ -24,6 +24,7 @@ import HotelSettingsView from './components/HotelSettingsView'
 import AuditLogView from './components/AuditLogView'
 import FeedbackView from './components/FeedbackView'
 import DeviceTopologyView from './components/DeviceTopologyView'
+import CentralDustbinView from './components/CentralDustbinView'
 import HousekeepingView from './components/HousekeepingView'
 import PosTerminalView from './components/PosTerminalView'
 import InventoryManagementView from './components/InventoryManagementView'
@@ -376,6 +377,9 @@ export default function App() {
 
                       {/* Schedules Automation Screen */}
                       <Route path="/schedules" element={<SchedulesView />} />
+
+                      {/* Central Smart Dustbin Monitoring */}
+                      <Route path="/dustbins" element={<CentralDustbinView />} />
 
                       {/* Energy Analytics Screen */}
                       <Route path="/energy" element={<EnergyAnalyticsView />} />

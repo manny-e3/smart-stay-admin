@@ -304,21 +304,6 @@ export default function IoTRoomCard({
           </div>
         )}
 
-        {/* Smart Dustbin Full / Almost Full Banner */}
-        {isOnline && room.dustbinFull && room.dustbinFill != null && (
-          <div className={`mb-3.5 flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold border ${
-            room.dustbinFill >= 95
-              ? 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626]'
-              : 'bg-[#FEF3C7] border-[#FDE68A] text-[#B45309]'
-          }`}>
-            <div className="flex items-center gap-2">
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{room.dustbinFill >= 95 ? 'Dustbin Full' : 'Dustbin Almost Full'}</span>
-            </div>
-            <span className="font-mono text-[11px]">{Number(room.dustbinFill).toFixed(0)}%</span>
-          </div>
-        )}
-
         {/* Operational Highlights Banner if open requests or alerts */}
         {(room.openRequests > 0 || room.openAlerts > 0) && !isSmokeActive && (
           <div className="mb-3.5 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs">

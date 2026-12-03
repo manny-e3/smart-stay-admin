@@ -24,6 +24,7 @@ import {
   Truck,
   Receipt,
   Bot,
+  Trash2,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
@@ -65,6 +66,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       title: 'AUTOMATION & TELEMETRY',
       items: [
         { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy' },
+        { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins' },
         { id: 'schedules', label: 'Eco Schedules', icon: Calendar, path: '/schedules' },
         { id: 'devices', label: 'Device Topology', icon: Cpu, path: '/devices' },
       ],
