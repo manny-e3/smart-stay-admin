@@ -358,6 +358,7 @@ export default function RoomModal({
       { name: 'AC Power Meter (PZEM-004T)', type: 'meter', externalId: `${enteredId}_pzem`, isActive: true },
       { name: 'Climate & IAQ Sensor (BME680)', type: 'sensor', externalId: `${enteredId}_bme680`, isActive: true },
       { name: 'Smoke & Gas Detector (MQ-2)', type: 'sensor', externalId: `${enteredId}_mq2`, isActive: true },
+      { name: 'Smart Dustbin Sensor (HC-SR04)', type: 'sensor', externalId: `${enteredId}_dustbin`, isActive: true },
     ]
     setRoomDevices(esp32Bundle)
   }

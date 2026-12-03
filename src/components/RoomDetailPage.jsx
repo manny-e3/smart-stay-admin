@@ -1050,7 +1050,47 @@ export default function RoomDetailPage({
                 </span>
               </div>
               <span className="font-mono text-[11px] text-[#64748B] shrink-0">
-                Level: {linkedHubId && currentRoom.smokeValue != null ? `${currentRoom.smokeValue} ADC` : '-- ADC'} (Threshold: 1800) (Threshold: 1800)
+                Level: {linkedHubId && currentRoom.smokeValue != null ? `${currentRoom.smokeValue} ADC` : '-- ADC'} (Threshold: 1800)
+              </span>
+            </div>
+
+            {/* Smart Dustbin Capacity Bar */}
+            <div className={`mt-2.5 p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs ${
+              !isHubOnline || currentRoom.dustbinFill == null
+                ? 'bg-[#F9F9F7] border-[#E5E7EB] text-[#64748B]'
+                : currentRoom.dustbinFill >= 95
+                ? 'bg-[#FEE2E2] border-[#FECACA] text-[#DC2626] font-bold'
+                : currentRoom.dustbinFull || currentRoom.dustbinFill >= 75
+                ? 'bg-[#FEF3C7] border-[#FDE68A] text-[#B45309] font-semibold'
+                : 'bg-[#F9F9F7] border-[#E5E7EB] text-[#0B1F3A]'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Trash2 className={`w-4 h-4 shrink-0 ${
+                  !isHubOnline || currentRoom.dustbinFill == null
+                    ? 'text-slate-400'
+                    : currentRoom.dustbinFill >= 95
+                    ? 'text-[#DC2626]'
+                    : currentRoom.dustbinFull || currentRoom.dustbinFill >= 75
+                    ? 'text-[#D97706]'
+                    : 'text-[#059669]'
+                }`} />
+                <span>
+                  {!linkedHubId
+                    ? 'Smart Dustbin: Sensor Offline (Controller Unlinked)'
+                    : !isHubOnline
+                    ? 'Smart Dustbin: Offline (Waiting for hardware)'
+                    : currentRoom.dustbinFill == null
+                    ? 'Smart Dustbin: No ultrasonic sensor detected'
+                    : currentRoom.dustbinFill >= 95
+                    ? 'Smart Dustbin: FULL — Empty immediately'
+                    : currentRoom.dustbinFull || currentRoom.dustbinFill >= 75
+                    ? 'Smart Dustbin: Almost Full — Schedule pickup'
+                    : 'Smart Dustbin: Capacity Normal'}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                Fill: {isHubOnline && currentRoom.dustbinFill != null ? `${Number(currentRoom.dustbinFill).toFixed(1)}%` : '--%'}
+                {isHubOnline && currentRoom.dustbinDistance != null ? ` (${currentRoom.dustbinDistance} cm)` : ''}
               </span>
             </div>
           </div>
