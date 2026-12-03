@@ -755,14 +755,9 @@ export default function RoomDetailPage({
 
           {/* Smart Dustbin & Waste Telemetry Card */}
           {(() => {
-            const dustbinDevice = currentRoom.devices?.find(
-              (d) =>
-                d.externalId?.includes('dustbin') ||
-                d.externalId?.includes('bin-waste') ||
-                d.name?.toLowerCase().includes('dustbin')
-            )
+            const dustbinDevice = currentRoom.devices?.find((d) => d.externalId?.includes('sensor-dustbin-'))
             const liveFill = isHubOnline
-              ? (currentRoom.dustbinFill ?? dustbinDevice?.state?.fillPercentage ?? dustbinDevice?.state?.fillLevel ?? null)
+              ? (currentRoom.dustbinFill ?? dustbinDevice?.state?.fillPercentage ?? null)
               : null
             const liveDistance = isHubOnline
               ? (currentRoom.dustbinDistance ?? dustbinDevice?.state?.distanceCm ?? null)
