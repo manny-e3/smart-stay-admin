@@ -357,7 +357,7 @@ export default function CentralDustbinView() {
                       <span>Temp</span>
                     </div>
                     <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
-                      {bin.temperature != null ? `${Number(bin.temperature).toFixed(1)} °C` : '-- °C'}
+                      {bin.temperature != null ? `${Math.round(Number(bin.temperature))} °C` : '-- °C'}
                     </div>
                   </div>
 
@@ -367,7 +367,7 @@ export default function CentralDustbinView() {
                       <span>Humidity</span>
                     </div>
                     <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
-                      {bin.humidity != null ? `${Number(bin.humidity).toFixed(1)}%` : '--%'}
+                      {bin.humidity != null ? `${Math.round(Number(bin.humidity))}%` : '--%'}
                     </div>
                   </div>
 
@@ -377,7 +377,7 @@ export default function CentralDustbinView() {
                       <span>Pressure</span>
                     </div>
                     <div className="font-headline font-bold text-sm text-[#0B1F3A] mt-1">
-                      {bin.pressure != null ? `${Number(bin.pressure).toFixed(1)} hPa` : '-- hPa'}
+                      {bin.pressure != null ? `${Math.round(Number(bin.pressure))} hPa` : '-- hPa'}
                     </div>
                   </div>
 

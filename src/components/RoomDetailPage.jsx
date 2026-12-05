@@ -620,7 +620,7 @@ export default function RoomDetailPage({
                   {targetTemp}°C
                 </div>
                 <div className="text-[11px] text-[#64748B] mt-1">
-                  Ambient: {linkedHubId && currentRoom.temp !== undefined && currentRoom.temp !== null ? `${Number(currentRoom.temp).toFixed(1)}°C` : '--'}
+                  Ambient: {linkedHubId && currentRoom.temp !== undefined && currentRoom.temp !== null ? `${Math.round(Number(currentRoom.temp))}°C` : '--'}
                 </div>
 
                 <div className="flex items-center gap-3 mt-4">
@@ -688,7 +688,7 @@ export default function RoomDetailPage({
                     <span className="text-xs font-bold text-[#0B1F3A] truncate">Barometric Pressure</span>
                   </div>
                   <span className="text-sm font-bold text-[#0B1F3A] shrink-0 pl-2">
-                    {linkedHubId && currentRoom.pressure ? `${Number(currentRoom.pressure).toFixed(1)} hPa` : '--'}
+                    {linkedHubId && currentRoom.pressure ? `${Math.round(Number(currentRoom.pressure))} hPa` : '--'}
                   </span>
                 </div>
               </div>

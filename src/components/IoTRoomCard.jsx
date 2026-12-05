@@ -176,10 +176,10 @@ export default function IoTRoomCard({
   const tierName = room.roomType?.name || room.tier || 'Deluxe Luxury Suite'
   const floorName = room.floor?.name || `Floor ${room.floor?.number || 1}`
   const guestDisplay = room.guest?.name || room.guest || (isOccupied ? 'Registered Guest' : 'Available for check-in')
-  const tempDisplay = isOnline && room.temp != null ? `${room.temp}` : '--'
-  const humidityDisplay = isOnline && room.humidity != null ? `${room.humidity}` : '--'
+  const tempDisplay = isOnline && room.temp != null ? `${Math.round(Number(room.temp))}` : '--'
+  const humidityDisplay = isOnline && room.humidity != null ? `${Math.round(Number(room.humidity))}` : '--'
   const iaqDisplay = isOnline && room.iaq != null ? `${room.iaq}` : '--'
-  const pressureDisplay = isOnline && room.pressure != null ? `${room.pressure} hPa` : '--'
+  const pressureDisplay = isOnline && room.pressure != null ? `${Math.round(Number(room.pressure))} hPa` : '--'
   const energyDisplay = isOnline && room.energy24h != null ? room.energy24h : '--'
   const powerDisplay = isOnline && room.power != null ? `${room.power}W` : '--'
   const isSmokeActive = Boolean(isOnline && (room.smokeAlert || (room.smokeValue && room.smokeValue > 1800)))
