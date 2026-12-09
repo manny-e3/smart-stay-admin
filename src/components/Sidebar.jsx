@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home,
@@ -9,23 +9,32 @@ import {
   Users,
   Star,
   Bell,
-  Calendar,
   Zap,
-  Cpu,
-  Server,
   ShieldCheck,
-  Settings,
   History,
   LogOut,
   X,
   Sparkles,
-  Utensils,
   Package,
   Truck,
   Receipt,
-  Bot,
   Trash2,
+  ChevronDown,
+  CreditCard,
+  Wallet,
+  Tags,
 } from 'lucide-react'
+
+const COLLAPSE_KEY = 'smartstay.sidebar.collapsed'
+
+function readCollapsed() {
+  try {
+    const raw = localStorage.getItem(COLLAPSE_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
 
 import { useAuth } from '../context/AuthContext'
 
@@ -44,7 +53,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'housekeeping', label: 'Housekeeping', icon: Sparkles, path: '/housekeeping' },
         { id: 'requests', label: 'Service Requests', icon: CheckSquare, path: '/requests' },
         { id: 'alerts', label: 'Maintenance Alerts', icon: Bell, path: '/alerts' },
-        { id: 'pos', label: 'POS Terminal', icon: Utensils, path: '/pos' },
       ],
     },
     {
@@ -53,6 +61,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'inventory', label: 'Stock & Minibar', icon: Package, path: '/inventory' },
         { id: 'procurement', label: 'Procurement POs', icon: Truck, path: '/procurement' },
         { id: 'finance', label: 'Folio Billing', icon: Receipt, path: '/finance' },
+        { id: 'payments', label: 'Payments', icon: CreditCard, path: '/payments' },
       ],
     },
     {
@@ -67,16 +76,14 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       items: [
         { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy' },
         { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins' },
-        { id: 'schedules', label: 'Eco Schedules', icon: Calendar, path: '/schedules' },
-        { id: 'devices', label: 'Device Topology', icon: Cpu, path: '/devices' },
       ],
     },
     {
       title: 'ADMINISTRATION',
       items: [
-        { id: 'pms', label: 'PMS Sync', icon: Server, path: '/pms' },
         { id: 'staff', label: 'Staff Accounts', icon: ShieldCheck, path: '/staff' },
-        { id: 'settings', label: 'Hotel Settings', icon: Settings, path: '/settings' },
+        { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings' },
+        { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates' },
         { id: 'audit', label: 'Audit Trail', icon: History, path: '/audit' },
       ],
     },
@@ -89,6 +96,29 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
     }
     return location.pathname === item.path
   }
+
+  // Collapsible groups (remembered per browser)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed))
+    } catch {
+      /* storage unavailable */
+    }
+  }, [collapsed])
+
+  // Always expand the group that contains the current page
+  useEffect(() => {
+    const activeSection = navSections.find((s) => s.items.some(isPathActive))
+    if (activeSection && collapsed[activeSection.title]) {
+      setCollapsed((prev) => ({ ...prev, [activeSection.title]: false }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname])
+
+  const toggleSection = (title) =>
+    setCollapsed((prev) => ({ ...prev, [title]: !prev[title] }))
 
   const handleNavClick = (path) => {
     navigate(path)
@@ -109,7 +139,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
     <div className="flex flex-col h-full bg-[#0B1F3A] text-white justify-between py-5 px-3 select-none">
       <div className="flex flex-col min-h-0 flex-1">
         {/* Brand Logo & Name */}
-        <div className="flex items-center justify-between px-2 mb-6 shrink-0">
+        <div className="flex items-center justify-between px-2 mb-5 shrink-0">
           <div
             onClick={() => handleNavClick('/dashboard')}
             className="flex items-center gap-3 cursor-pointer group"
@@ -139,30 +169,47 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
           )}
         </div>
 
-        {/* AI Copilot Badge Button */}
-        {onOpenAiCopilot && (
-          <div className="px-2 mb-4 shrink-0">
-            <button
-              onClick={onOpenAiCopilot}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#183153] to-[#203D66] border border-[#FED255]/30 flex items-center justify-between text-xs font-bold text-white hover:border-[#FED255] transition-all cursor-pointer shadow-sm group"
-            >
-              <div className="flex items-center gap-2">
-                <Bot className="w-4 h-4 text-[#FED255] group-hover:rotate-12 transition-transform" />
-                <span>AI Staff Copilot</span>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-            </button>
-          </div>
-        )}
-
         {/* Navigation Sections with Scroll */}
-        <div className="overflow-y-auto pr-1 space-y-5 flex-1 min-h-0 custom-scrollbar">
-          {navSections.map((section, sIdx) => (
-            <div key={sIdx} className="space-y-1">
-              <span className="text-[9px] font-bold tracking-[0.18em] text-[#7587A7] uppercase px-3 block mb-1.5">
-                {section.title}
-              </span>
-              <nav className="space-y-1">
+        <div className="sidebar-scroll overflow-y-auto -mr-1 pr-1 space-y-2 flex-1 min-h-0">
+          {navSections.map((section) => {
+            const isOpen = !collapsed[section.title]
+            const hasActive = section.items.some(isPathActive)
+            return (
+            <div
+              key={section.title}
+              className={`rounded-xl transition-colors ${isOpen ? 'bg-white/[0.025]' : ''}`}
+            >
+              <button
+                onClick={() => toggleSection(section.title)}
+                aria-expanded={isOpen}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer group"
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`text-[9px] font-bold tracking-[0.18em] uppercase transition-colors ${
+                      hasActive ? 'text-[#FED255]/80' : 'text-[#5D7193] group-hover:text-[#9AACCB]'
+                    }`}
+                  >
+                    {section.title}
+                  </span>
+                  {!isOpen && (
+                    <span className="text-[9px] font-semibold text-[#5D7193] bg-white/5 rounded-full px-1.5 leading-4">
+                      {section.items.length}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#5D7193] group-hover:text-[#9AACCB] transition-transform duration-200 ${
+                    isOpen ? '' : '-rotate-90'
+                  }`}
+                />
+              </button>
+              <div
+                className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                  isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                }`}
+              >
+              <nav className={`overflow-hidden space-y-0.5 ${isOpen ? 'pb-1.5' : ''}`}>
                 {section.items.map((item) => {
                   const Icon = item.icon
                   const active = isPathActive(item)
@@ -170,15 +217,19 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
                     <button
                       key={item.id}
                       onClick={() => handleNavClick(item.path)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#183153] text-white shadow-xs'
-                          : 'text-[#8EA2C6] hover:text-white hover:bg-white/5'
+                          ? 'bg-gradient-to-r from-[#FED255]/15 to-[#FED255]/[0.03] text-white'
+                          : 'text-[#9AACCB] hover:text-white hover:bg-white/[0.06]'
                       }`}
                     >
+                      {active && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[#FED255]" />
+                      )}
                       <Icon
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-[#FED255]' : 'text-[#7587A7]'
+                        className={`w-4 h-4 shrink-0 ${
+                          active ? 'text-[#FED255]' : 'text-[#6F84A8]'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
@@ -186,21 +237,31 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
                   )
                 })}
               </nav>
+              </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
       {/* Log out button */}
-      <div className="pt-4 border-t border-white/10 px-2 shrink-0">
+      <div className="pt-3 mt-3 border-t border-white/10 shrink-0">
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-2.5 text-xs font-medium text-[#7587A7] hover:text-white transition-colors cursor-pointer p-1"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] font-medium text-[#9AACCB] hover:text-[#FCA5A5] hover:bg-red-500/10 transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
         </button>
       </div>
+
+      <style>{`
+        .sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
+        .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+        .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 9999px; }
+        .sidebar-scroll:hover::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); }
+      `}</style>
     </div>
   )
 

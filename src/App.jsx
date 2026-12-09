@@ -21,6 +21,9 @@ import PmsSyncView from './components/PmsSyncView'
 import RequestsView from './components/RequestsView'
 import StaffAccountsView from './components/StaffAccountsView'
 import HotelSettingsView from './components/HotelSettingsView'
+import PaymentsView from './components/PaymentsView'
+import PaymentSettingsView from './components/PaymentSettingsView'
+import RoomRatesView from './components/RoomRatesView'
 import AuditLogView from './components/AuditLogView'
 import FeedbackView from './components/FeedbackView'
 import DeviceTopologyView from './components/DeviceTopologyView'
@@ -401,6 +404,9 @@ export default function App() {
 
                       {/* Property Operations Settings */}
                       <Route path="/settings" element={<HotelSettingsView />} />
+                      <Route path="/payments" element={<PaymentsView />} />
+                      <Route path="/payment-settings" element={<PaymentSettingsView />} />
+                      <Route path="/room-rates" element={<RoomRatesView />} />
 
                       {/* System Audit & Activity Log */}
                       <Route path="/audit" element={<AuditLogView />} />

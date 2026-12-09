@@ -17,6 +17,15 @@ import {
   Building,
 } from 'lucide-react'
 import guestsService from '../services/guestsService'
+import { API_BASE_URL } from '../services/apiClient'
+
+const ID_TYPE_LABELS = {
+  national_id: 'national ID',
+  passport: 'passport',
+  drivers_license: 'driver’s licence',
+  voters_card: 'voter’s card',
+  other: 'ID',
+}
 
 export default function GuestDossierModal({
   guest: propGuest,
@@ -322,6 +331,33 @@ export default function GuestDossierModal({
                     <span className="text-xs font-bold text-[#C9A227]">
                       {guest.vip ? '⭐ VIP Tier 1' : 'Standard Guest'}
                     </span>
+                  </div>
+                </div>
+
+                {/* Identity (onboarding) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F9F9F7] p-4 rounded-xl border border-[#E5E7EB]">
+                  <div>
+                    <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">State</span>
+                    <span className="text-xs font-semibold text-[#0B1F3A]">{guest.state || 'Not on file'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Nationality</span>
+                    <span className="text-xs font-semibold text-[#0B1F3A]">{guest.nationality || 'Not on file'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">ID document</span>
+                    {guest.identity?.url ? (
+                      <a
+                        href={`${API_BASE_URL}${guest.identity.url}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-[#0B1F3A] underline decoration-[#C9A227] underline-offset-2"
+                      >
+                        View {ID_TYPE_LABELS[guest.identity.type] || 'ID'}
+                      </a>
+                    ) : (
+                      <span className="text-xs font-semibold text-amber-700">Not uploaded</span>
+                    )}
                   </div>
                 </div>
 
