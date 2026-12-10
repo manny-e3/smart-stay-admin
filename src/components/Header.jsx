@@ -4,14 +4,12 @@ import {
   Menu,
   Bell,
   Search,
-  Plus,
   X,
   Wifi,
   WifiOff,
   User,
   LogOut,
   Shield,
-  Bot,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import alertsService from '../services/alertsService'
@@ -313,28 +311,6 @@ export default function Header({
           )}
         </div>
 
-        {/* AI Copilot Trigger */}
-        {onOpenAiCopilot && (
-          <button
-            onClick={onOpenAiCopilot}
-            className="h-9 px-3 rounded-lg bg-[#0B1F3A] hover:bg-[#183153] text-[#FED255] border border-[#FED255]/40 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap"
-            title="Open SmartStay Staff AI Copilot (Gemini Engine)"
-          >
-            <Bot className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">AI Copilot</span>
-          </button>
-        )}
-
-        {/* Quick Action Button */}
-        <button
-          onClick={onOpenQuickAction}
-          className="h-9 px-3.5 sm:px-4 rounded-lg bg-[#C9A227] hover:bg-[#B58F1F] active:scale-[0.98] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap"
-          id="btn-header-quick-action"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span className="hidden sm:inline">Quick Action</span>
-          <span className="sm:hidden">Action</span>
-        </button>
       </div>
 
       {/* Staff Profile & Security Modal */}

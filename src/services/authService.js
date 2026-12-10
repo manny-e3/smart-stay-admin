@@ -52,6 +52,16 @@ export const authService = {
   /**
    * Get current authenticated staff profile
    */
+  /** Emails a one-time password reset link (same answer whether or not the email exists). */
+  async forgotPassword(email) {
+    return await api.post('/staff/forgot-password', { email }, { skipAuth: true })
+  },
+
+  /** Sets a new password using the token from the emailed link. */
+  async resetPassword(token, newPassword) {
+    return await api.post('/staff/reset-password', { token, newPassword }, { skipAuth: true })
+  },
+
   async getProfile() {
     return await api.get('/staff/me')
   },

@@ -1,606 +1,273 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  Thermometer,
-  Droplets,
-  Wind,
   Lightbulb,
   Refrigerator,
   Snowflake,
   Tv,
-  Zap,
-  ArrowRight,
-  MoreVertical,
+  MoreHorizontal,
   AlertTriangle,
   BellRing,
-  Moon,
-  CheckCircle2,
+  Flame,
+  Eye,
   Edit3,
   Trash2,
-  Eye,
-  Gauge,
+  User,
+  LogOut,
+  LogIn,
+  Sparkles,
+  Thermometer,
+  Droplets,
+  WifiOff,
 } from 'lucide-react'
 import { resolvePhotoUrl } from '../utils/photoUrl'
+import { formatMoney } from '../utils/money'
+import { StatusChip, roomStatusOf, controllerState, roomLabel, shortDate } from './rooms/roomStatus'
 
-export default function IoTRoomCard({
-  room,
-  onOpenDetail,
-  onToggleDevice,
-  onEditRoom,
-  onDeleteRoom,
-  onUnlinkedNotice,
-}) {
+const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=600&auto=format&fit=crop&q=70'
+
+const RELAYS = [
+  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-50 text-amber-600 ring-amber-500/30' },
+  { key: 'ac', label: 'AC', icon: Snowflake, on: 'bg-sky-50 text-sky-600 ring-sky-500/30' },
+  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-600 ring-violet-500/30' },
+  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-600 ring-emerald-500/30' },
+]
+
+function parseImages(images) {
+  if (Array.isArray(images)) return images
+  if (typeof images === 'string') {
+    try {
+      return JSON.parse(images) || []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevice, onEditRoom, onDeleteRoom }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
-  const [unlinkedPopup, setUnlinkedPopup] = useState(false)
-  const [popupMessage, setPopupMessage] = useState('Device is not linked')
-  const popupTimeoutRef = useRef(null)
 
   useEffect(() => {
-    return () => {
-      if (popupTimeoutRef.current) clearTimeout(popupTimeoutRef.current)
+    if (!menuOpen) return undefined
+    const close = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
     }
-  }, [])
-
-  const triggerNotice = (msg) => {
-    setPopupMessage(msg)
-    setUnlinkedPopup(true)
-    if (popupTimeoutRef.current) clearTimeout(popupTimeoutRef.current)
-    popupTimeoutRef.current = setTimeout(() => {
-      setUnlinkedPopup(false)
-    }, 2500)
-    if (onUnlinkedNotice) {
-      onUnlinkedNotice(msg)
-    } else if (onToggleDevice) {
-      onToggleDevice(room.id, msg)
-    }
-  }
-
-  const handleDeviceAction = (e, deviceKey) => {
-    e.stopPropagation()
-    if (!isLinked) {
-      triggerNotice('Device is not linked')
-      return
-    }
-    if (!isOnline) {
-      triggerNotice('Device is offline (Hardware not transmitting)')
-      return
-    }
-    if (onToggleDevice) {
-      onToggleDevice(room.id, deviceKey)
-    }
-  }
-
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false)
-      }
-    }
-    if (menuOpen) {
-      document.addEventListener('mousedown', handleOutsideClick)
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick)
-    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
   }, [menuOpen])
-  const statusLower = (room.status || '').toLowerCase()
-  const isAlert = statusLower === 'alert' || (room.openAlerts && room.openAlerts > 0)
-  const isRequest = statusLower === 'request' || (room.openRequests && room.openRequests > 0)
-  const isDnd = statusLower === 'dnd' || room.dnd
-  const isOccupied = statusLower === 'occupied' || (!isAlert && !isRequest && !isDnd && room.occupied)
-  const isVacant = statusLower === 'vacant' || statusLower === 'available' || (!room.occupied && !isAlert && !isRequest)
 
-  // Status border color matching theme
-  const getBorderColor = () => {
-    if (isAlert) return 'border-l-[4px] border-l-[#DC2626]'
-    if (isRequest) return 'border-l-[4px] border-l-[#D97706]'
-    if (isDnd) return 'border-l-[4px] border-l-[#7E22CE]'
-    if (isOccupied) return 'border-l-[4px] border-l-[#16A34A]'
-    return 'border-l-[4px] border-l-[#3B82F6]'
-  }
+  const status = roomStatusOf(room)
+  const { linked, online } = controllerState(room)
+  const devices = online && room.devices && !Array.isArray(room.devices) ? room.devices : {}
 
-  // Status Badge styles & labels
-  const getStatusBadge = () => {
-    if (isAlert) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FEE2E2] text-[#DC2626]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626] animate-ping" />
-          <span>ALERT</span>
-        </span>
-      )
-    }
-    if (isRequest) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#B45309]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#D97706]" />
-          <span>REQUEST</span>
-        </span>
-      )
-    }
-    if (isDnd) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#F3E8FF] text-[#7E22CE]">
-          <Moon className="w-2.5 h-2.5" />
-          <span>DND</span>
-        </span>
-      )
-    }
-    if (isOccupied) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#15803D]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-          <span>OCCUPIED</span>
-        </span>
-      )
-    }
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#DBEAFE] text-[#1D4ED8]">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#3B82F6]" />
-        <span>VACANT</span>
-      </span>
-    )
-  }
+  const photo = resolvePhotoUrl(room.imageUrl || parseImages(room.images)[0] || room.image || FALLBACK_PHOTO)
+  const typeName = room.roomType?.name || room.tier || 'Room'
+  const floorName = room.floor?.name || (room.floor?.number != null ? `Floor ${room.floor.number}` : room.floorName || '')
+  const price = room.basePrice ?? room.price ?? room.base_price
+  const guestName = room.guest?.name || (typeof room.guest === 'string' ? room.guest : '')
+  const smoke = Boolean(online && room.smokeAlert)
 
-  const isLinked = Boolean(
-    room.hubDeviceId &&
-    room.hubDeviceId !== 'null' &&
-    room.hubDeviceId !== 'undefined' &&
-    String(room.hubDeviceId).trim()
-  )
-  const isOnline = Boolean(isLinked && (room.isOnline ?? room.hubOnline))
+  const flags = []
+  if (room.openAlerts > 0)
+    flags.push({ icon: AlertTriangle, text: `${room.openAlerts} alert${room.openAlerts > 1 ? 's' : ''}`, cls: 'bg-red-50 text-red-700' })
+  if (room.openRequests > 0)
+    flags.push({ icon: BellRing, text: `${room.openRequests} request${room.openRequests > 1 ? 's' : ''}`, cls: 'bg-amber-50 text-amber-800' })
+  if (room.checkOutOverdue) flags.push({ icon: LogOut, text: 'Check-out overdue', cls: 'bg-red-50 text-red-700' })
+  else if (room.departureToday) flags.push({ icon: LogOut, text: 'Leaves today', cls: 'bg-slate-100 text-slate-700' })
+  if (room.cleaningRequested) flags.push({ icon: Sparkles, text: 'Cleaning requested', cls: 'bg-sky-50 text-sky-700' })
 
-  // Room devices state: only active when the controller is actually online & communicating
-  const deviceState = isOnline && room.devices && typeof room.devices === 'object' && !Array.isArray(room.devices)
-    ? room.devices
-    : {
-        light: false,
-        fridge: false,
-        ac: false,
-        tv: false,
-      }
-
-  // Photos
-  const photos = Array.isArray(room.images) && room.images.length > 0
-    ? room.images
-    : typeof room.images === 'string'
-    ? (() => {
-        try { return JSON.parse(room.images) } catch { return [] }
-      })()
-    : []
-  const photoCount = photos.length || (room.imageUrl || room.image ? 1 : 0)
-  const rawPhoto = room.imageUrl || photos[0] || room.image || '/luxury_hotel_suite_1792659405708.jpg'
-  const roomPhoto = resolvePhotoUrl(rawPhoto)
-
-  // Normalized values
-  const roomNumber = room.number?.startsWith('Room') ? room.number : `Room ${room.number}`
-  const tierName = room.roomType?.name || room.tier || 'Deluxe Luxury Suite'
-  const floorName = room.floor?.name || `Floor ${room.floor?.number || 1}`
-  const guestDisplay = room.guest?.name || room.guest || (isOccupied ? 'Registered Guest' : 'Available for check-in')
-  const tempDisplay = isOnline && room.temp != null ? `${Math.round(Number(room.temp))}` : '--'
-  const humidityDisplay = isOnline && room.humidity != null ? `${Math.round(Number(room.humidity))}` : '--'
-  const iaqDisplay = isOnline && room.iaq != null ? `${room.iaq}` : '--'
-  const pressureDisplay = isOnline && room.pressure != null ? `${Math.round(Number(room.pressure))} hPa` : '--'
-  const energyDisplay = isOnline && room.energy24h != null ? room.energy24h : '--'
-  const powerDisplay = isOnline && room.power != null ? `${room.power}W` : '--'
-  const isSmokeActive = Boolean(isOnline && (room.smokeAlert || (room.smokeValue && room.smokeValue > 1800)))
-  const priceDisplay = room.basePrice != null ? room.basePrice : (room.price != null ? room.price : (room.base_price != null ? room.base_price : null))
+  const stop = (e) => e.stopPropagation()
 
   return (
-    <div
+    <article
       onClick={() => onOpenDetail(room)}
-      className={`bg-white rounded-2xl border border-[#E5E7EB] ${getBorderColor()} shadow-[0_2px_8px_-2px_rgba(11,31,58,0.04),0_1px_4px_-1px_rgba(11,31,58,0.02)] hover:shadow-[0_12px_28px_-4px_rgba(11,31,58,0.09)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between group overflow-hidden cursor-pointer`}
+      className="group relative bg-white rounded-2xl border border-[#E5E7EB] hover:border-[#CBD5E1] hover:shadow-[0_10px_30px_-12px_rgba(11,31,58,0.18)] transition-all duration-200 flex flex-col overflow-hidden cursor-pointer"
     >
-      <div className="p-5 sm:p-6">
-        {/* Header: Thumbnail + Room ID + Status */}
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Thumbnail */}
-            <div className="w-13 h-13 rounded-xl overflow-hidden shrink-0 border border-[#E5E7EB] shadow-xs relative bg-[#0B1F3A]/5">
-              <img
-                src={roomPhoto}
-                alt={roomNumber}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                onError={(e) => {
-                  e.target.src = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=200&auto=format&fit=crop&q=80'
-                }}
-              />
-              {photoCount > 1 && (
-                <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/70 text-[#C9A227] text-[8px] font-bold shadow-xs">
-                  {photoCount}📷
-                </span>
-              )}
-            </div>
+      {/* Photo */}
+      <div className="relative h-28 bg-[#0B1F3A]/5 overflow-hidden">
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+          onError={(e) => {
+            e.currentTarget.src = FALLBACK_PHOTO
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+        <StatusChip status={status} className="absolute top-3 left-3 bg-white/95 shadow-sm" />
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-headline font-bold text-lg text-[#0B1F3A] leading-tight tracking-tight truncate">
-                  {roomNumber}
-                </h3>
-                <span className="text-[11px] font-semibold text-[#7587A7] shrink-0">
-                  {floorName}
-                </span>
-                {priceDisplay != null && (
-                  <span className="inline-flex items-center text-[10px] font-bold text-[#855B14] bg-[#C9A227]/15 border border-[#C9A227]/30 px-2 py-0.5 rounded-full shrink-0">
-                    ${priceDisplay}/night
+        <div className="absolute top-2.5 right-2.5" ref={menuRef} onClick={stop}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="w-8 h-8 rounded-full bg-white/95 shadow-sm text-[#334155] hover:text-[#0B1F3A] flex items-center justify-center cursor-pointer"
+            aria-label={`Options for ${roomLabel(room.number)}`}
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-10 z-30 w-40 bg-white rounded-xl shadow-[0_12px_30px_-8px_rgba(11,31,58,0.25)] border border-[#E5E7EB] py-1">
+              {[
+                { icon: Eye, label: 'Open room', onClick: () => onOpenDetail(room) },
+                { icon: Edit3, label: 'Edit room', onClick: () => onEditRoom?.(room) },
+              ].map(({ icon: Icon, label, onClick }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onClick()
+                  }}
+                  className="w-full px-3 py-2 text-left text-[13px] font-medium text-[#0F172A] hover:bg-[#F8FAFC] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <Icon className="w-4 h-4 text-[#64748B]" />
+                  {label}
+                </button>
+              ))}
+              <div className="h-px bg-[#F1F5F9] my-1" />
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onDeleteRoom?.(room)
+                }}
+                className="w-full px-3 py-2 text-left text-[13px] font-medium text-red-600 hover:bg-red-50 flex items-center gap-2.5 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete room
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="p-4 flex-1 flex flex-col gap-3">
+        {smoke && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold animate-pulse">
+            <Flame className="w-4 h-4 shrink-0" />
+            Smoke detected
+          </div>
+        )}
+
+        {/* Title + price */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-headline font-bold text-[17px] text-[#0B1F3A] leading-tight truncate">{roomLabel(room.number)}</h3>
+            <p className="text-xs text-[#64748B] mt-0.5 truncate">
+              {typeName}
+              {floorName ? ` · ${floorName}` : ''}
+            </p>
+          </div>
+          {price != null && Number(price) > 0 && (
+            <div className="text-right shrink-0">
+              <div className="text-sm font-bold text-[#0B1F3A]">{formatMoney(price, currency)}</div>
+              <div className="text-[10px] text-[#94A3B8]">per night</div>
+            </div>
+          )}
+        </div>
+
+        {/* Who's in the room */}
+        <div className="flex items-center gap-2 text-[13px]">
+          {room.occupied ? (
+            <>
+              <span className="w-6 h-6 rounded-full bg-[#0B1F3A]/[0.06] flex items-center justify-center shrink-0">
+                <User className="w-3.5 h-3.5 text-[#0B1F3A]" />
+              </span>
+              <span className="font-semibold text-[#0F172A] truncate">{guestName || 'Guest in room'}</span>
+              {room.guest?.checkOutAt && (
+                <span className="text-[#94A3B8] text-xs shrink-0 ml-auto">until {shortDate(room.guest.checkOutAt)}</span>
+              )}
+            </>
+          ) : room.arrivalToday ? (
+            <>
+              <span className="w-6 h-6 rounded-full bg-sky-50 flex items-center justify-center shrink-0">
+                <LogIn className="w-3.5 h-3.5 text-sky-600" />
+              </span>
+              <span className="font-medium text-sky-700">Guest arriving today</span>
+            </>
+          ) : (
+            <span className="text-[#64748B]">Ready for a guest</span>
+          )}
+        </div>
+
+        {flags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {flags.map(({ icon: Icon, text, cls }) => (
+              <span key={text} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${cls}`}>
+                <Icon className="w-3 h-3" />
+                {text}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Room controller */}
+        <div className="mt-auto pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 min-h-[44px]">
+          {online ? (
+              <div className="flex items-center gap-3 text-xs text-[#475569]">
+                {room.temp != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Thermometer className="w-3.5 h-3.5 text-rose-500" />
+                    {Math.round(Number(room.temp))}°C
+                  </span>
+                )}
+                {room.humidity != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Droplets className="w-3.5 h-3.5 text-sky-500" />
+                    {Math.round(Number(room.humidity))}%
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#64748B] mt-0.5 truncate font-medium">
-                {tierName} • <span className="text-[#0B1F3A]">{guestDisplay}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 relative" ref={menuRef}>
-            {/* Status Badge */}
-            {getStatusBadge()}
-
-            {/* Inspect / More button */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setMenuOpen(!menuOpen)
-              }}
-              className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#0B1F3A] hover:bg-[#F4F4F2] transition-colors cursor-pointer"
-              title="Suite Actions"
-              aria-label="Suite options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
-
-            {/* Action Dropdown Menu */}
-            {menuOpen && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-9 z-30 w-44 bg-white rounded-xl shadow-[0_10px_25px_-5px_rgba(11,31,58,0.15)] border border-[#E5E7EB] py-1 animate-scale-up"
-              >
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] min-w-0">
+              {linked ? (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="text-amber-700 truncate">Offline</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                  <span className="truncate">Not linked</span>
+                </>
+              )}
+            </span>
+          )}
+          {/* Switches are always shown; when the controller is offline or missing, clicking explains why */}
+          <div className="flex items-center gap-1 shrink-0" onClick={stop}>
+            {RELAYS.map(({ key, label, icon: Icon, on }) => {
+              const isOn = Boolean(devices[key])
+              return (
                 <button
+                  key={key}
                   type="button"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onOpenDetail(room)
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#0B1F3A] hover:bg-[#F9F9F7] flex items-center gap-2.5 transition-colors cursor-pointer"
+                  onClick={() => onToggleDevice?.(room.id, key)}
+                  title={
+                    !linked
+                      ? `${label}: no room controller linked`
+                      : !online
+                        ? `${label}: room controller offline`
+                        : `${label}: ${isOn ? 'on' : 'off'} — click to turn ${isOn ? 'off' : 'on'}`
+                  }
+                  aria-pressed={isOn}
+                  aria-label={`${label} ${isOn ? 'on' : 'off'}`}
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center ring-1 ring-inset transition cursor-pointer active:scale-95 ${
+                    isOn
+                      ? on
+                      : online
+                        ? 'bg-white text-[#94A3B8] ring-[#E2E8F0] hover:text-[#475569]'
+                        : 'bg-[#F8FAFC] text-[#CBD5E1] ring-[#EEF2F6]'
+                  }`}
                 >
-                  <Eye className="w-3.5 h-3.5 text-[#64748B]" />
-                  <span>View Details</span>
+                  <Icon className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    if (onEditRoom) onEditRoom(room)
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#0B1F3A] hover:bg-[#F9F9F7] flex items-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>Edit Suite</span>
-                </button>
-                <div className="h-px bg-[#F1F5F9] my-1" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    if (onDeleteRoom) onDeleteRoom(room)
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#DC2626] hover:bg-red-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
-                  <span>Delete Suite</span>
-                </button>
-              </div>
-            )}
+              )
+            })}
           </div>
-        </div>
-
-        {/* Urgent Smoke Alert Banner */}
-        {isSmokeActive && (
-          <div className="mb-3.5 flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#DC2626] text-white text-xs font-bold animate-pulse shadow-sm">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-white shrink-0" />
-              <span>SMOKE DETECTED! In-room siren active</span>
-            </div>
-            <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">SMOKE HAZARD</span>
-          </div>
-        )}
-
-        {/* Operational Highlights Banner if open requests or alerts */}
-        {(room.openRequests > 0 || room.openAlerts > 0) && !isSmokeActive && (
-          <div className="mb-3.5 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs">
-            {room.openAlerts > 0 ? (
-              <span className="flex items-center gap-1 font-bold text-red-700">
-                <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
-                {room.openAlerts} Active Hardware Alert{room.openAlerts > 1 ? 's' : ''}
-              </span>
-            ) : null}
-            {room.openRequests > 0 ? (
-              <span className="flex items-center gap-1 font-bold text-amber-800">
-                <BellRing className="w-3.5 h-3.5 text-amber-600" />
-                {room.openRequests} Guest Request{room.openRequests > 1 ? 's' : ''}
-              </span>
-            ) : null}
-          </div>
-        )}
-
-        {/* Environmental Sensors Row (Temp, Humidity, IAQ, Pressure) */}
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 py-2.5 px-3 rounded-xl mb-4 bg-[#F9F9F7] border border-[#E5E7EB]">
-          {/* Temperature */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-[#DC2626] p-1.5 rounded-lg bg-[#FEE2E2] shrink-0">
-              <Thermometer className="w-3.5 h-3.5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-xs text-[#0B1F3A] leading-tight truncate">
-                {tempDisplay === '--' ? '--' : `${tempDisplay}°C`}
-              </div>
-              <div className="text-[9px] text-[#64748B] mt-0.5 leading-none font-medium truncate">
-                Temp
-              </div>
-            </div>
-          </div>
-
-          {/* Humidity */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-[#2563EB] p-1.5 rounded-lg bg-[#DBEAFE] shrink-0">
-              <Droplets className="w-3.5 h-3.5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-xs text-[#0B1F3A] leading-tight truncate">
-                {humidityDisplay === '--' ? '--' : `${humidityDisplay}%`}
-              </div>
-              <div className="text-[9px] text-[#64748B] mt-0.5 leading-none font-medium truncate">
-                Humidity
-              </div>
-            </div>
-          </div>
-
-          {/* Air Quality (IAQ) */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-[#0D9488] p-1.5 rounded-lg bg-[#CCFBF1] shrink-0">
-              <Wind className="w-3.5 h-3.5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-xs text-[#0B1F3A] leading-tight truncate">
-                {iaqDisplay}
-              </div>
-              <div className="text-[9px] text-[#64748B] mt-0.5 leading-none font-medium truncate">
-                Air Quality
-              </div>
-            </div>
-          </div>
-
-          {/* Atmospheric Pressure */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-[#7C3AED] p-1.5 rounded-lg bg-[#F3E8FF] shrink-0">
-              <Gauge className="w-3.5 h-3.5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-xs text-[#0B1F3A] leading-tight truncate">
-                {pressureDisplay}
-              </div>
-              <div className="text-[9px] text-[#64748B] mt-0.5 leading-none font-medium truncate">
-                Pressure
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Connected Controller Hardware Indicator */}
-        <div className="flex items-center justify-between px-1 mb-2 text-[10px]">
-          <span className="font-bold text-[#64748B] uppercase tracking-wider flex items-center gap-1.5">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isOnline
-                  ? 'bg-emerald-500 animate-pulse'
-                  : isLinked
-                  ? 'bg-amber-500'
-                  : 'bg-slate-300'
-              }`}
-            />
-            <span>Room Controller</span>
-          </span>
-          <span
-            className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-              isOnline
-                ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                : isLinked
-                ? 'text-amber-700 bg-amber-50 border-amber-200'
-                : 'text-slate-500 bg-slate-50 border-slate-200'
-            }`}
-          >
-            {isOnline ? 'ONLINE' : isLinked ? 'OFFLINE' : 'UNLINKED'}
-          </span>
-        </div>
-
-        {/* Unlinked / Offline Warning Banner Popup */}
-        {unlinkedPopup && (
-          <div className="mb-2.5 p-2 rounded-xl bg-[#0B1F3A] text-amber-300 border border-amber-400/40 text-xs font-bold flex items-center justify-center gap-1.5 shadow-md animate-bounce">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>{popupMessage}</span>
-          </div>
-        )}
-
-        {/* Smart Device Controls Row (Light, Fridge, AC, TV) */}
-        <div className="grid grid-cols-4 gap-2.5 text-center">
-          {/* Light */}
-          <button
-            type="button"
-            onClick={(e) => handleDeviceAction(e, 'light')}
-            title={!isLinked ? 'Device is not linked' : !isOnline ? 'Device is offline (Hardware not transmitting)' : 'Toggle Light'}
-            className={`py-2.5 px-2 rounded-xl flex flex-col items-center justify-between border transition-all duration-150 cursor-pointer ${
-              !isOnline
-                ? 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-amber-50 hover:border-amber-300 text-[#64748B]'
-                : deviceState.light
-                ? 'bg-[#FEF7DB] border-[#C9A227]/40 text-[#755B00] shadow-2xs active:scale-95'
-                : 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-[#F4F4F2] text-[#64748B] active:scale-95'
-            }`}
-          >
-            <Lightbulb
-              className={`w-4 h-4 mb-1 transition-colors ${
-                !isOnline
-                  ? 'text-[#94A3B8]'
-                  : deviceState.light
-                  ? 'text-[#C9A227] fill-[#C9A227]/30'
-                  : 'text-[#94A3B8]'
-              }`}
-            />
-            <span className="text-[11px] font-semibold block mb-1">Light</span>
-            <span
-              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                !isOnline
-                  ? 'bg-[#E2E8F0] text-[#64748B]'
-                  : deviceState.light
-                  ? 'bg-[#16A34A] text-white'
-                  : 'bg-[#E2E8F0] text-[#64748B]'
-              }`}
-            >
-              {!isOnline ? 'OFF' : deviceState.light ? 'ON' : 'OFF'}
-            </span>
-          </button>
-
-          {/* Fridge */}
-          <button
-            type="button"
-            onClick={(e) => handleDeviceAction(e, 'fridge')}
-            title={!isLinked ? 'Device is not linked' : !isOnline ? 'Device is offline (Hardware not transmitting)' : 'Toggle Fridge'}
-            className={`py-2.5 px-2 rounded-xl flex flex-col items-center justify-between border transition-all duration-150 cursor-pointer ${
-              !isOnline
-                ? 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-amber-50 hover:border-amber-300 text-[#64748B]'
-                : deviceState.fridge
-                ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8] shadow-2xs active:scale-95'
-                : 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-[#F4F4F2] text-[#64748B] active:scale-95'
-            }`}
-          >
-            <Refrigerator
-              className={`w-4 h-4 mb-1 transition-colors ${
-                !isOnline
-                  ? 'text-[#94A3B8]'
-                  : deviceState.fridge
-                  ? 'text-[#2563EB]'
-                  : 'text-[#94A3B8]'
-              }`}
-            />
-            <span className="text-[11px] font-semibold block mb-1">Fridge</span>
-            <span
-              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                !isOnline
-                  ? 'bg-[#E2E8F0] text-[#64748B]'
-                  : deviceState.fridge
-                  ? 'bg-[#16A34A] text-white'
-                  : 'bg-[#E2E8F0] text-[#64748B]'
-              }`}
-            >
-              {!isOnline ? 'OFF' : deviceState.fridge ? 'ON' : 'OFF'}
-            </span>
-          </button>
-
-          {/* AC */}
-          <button
-            type="button"
-            onClick={(e) => handleDeviceAction(e, 'ac')}
-            title={!isLinked ? 'Device is not linked' : !isOnline ? 'Device is offline (Hardware not transmitting)' : 'Toggle AC'}
-            className={`py-2.5 px-2 rounded-xl flex flex-col items-center justify-between border transition-all duration-150 cursor-pointer ${
-              !isOnline
-                ? 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-amber-50 hover:border-amber-300 text-[#64748B]'
-                : deviceState.ac
-                ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#059669] shadow-2xs active:scale-95'
-                : 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-[#F4F4F2] text-[#64748B] active:scale-95'
-            }`}
-          >
-            <Snowflake
-              className={`w-4 h-4 mb-1 transition-colors ${
-                !isOnline
-                  ? 'text-[#94A3B8]'
-                  : deviceState.ac
-                  ? 'text-[#059669]'
-                  : 'text-[#94A3B8]'
-              }`}
-            />
-            <span className="text-[11px] font-semibold block mb-1">AC</span>
-            <span
-              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                !isOnline
-                  ? 'bg-[#E2E8F0] text-[#64748B]'
-                  : deviceState.ac
-                  ? 'bg-[#16A34A] text-white'
-                  : 'bg-[#E2E8F0] text-[#64748B]'
-              }`}
-            >
-              {!isOnline ? 'OFF' : deviceState.ac ? 'ON' : 'OFF'}
-            </span>
-          </button>
-
-          {/* TV */}
-          <button
-            type="button"
-            onClick={(e) => handleDeviceAction(e, 'tv')}
-            title={!isLinked ? 'Device is not linked' : !isOnline ? 'Device is offline (Hardware not transmitting)' : 'Toggle TV'}
-            className={`py-2.5 px-2 rounded-xl flex flex-col items-center justify-between border transition-all duration-150 cursor-pointer ${
-              !isOnline
-                ? 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-amber-50 hover:border-amber-300 text-[#64748B]'
-                : deviceState.tv
-                ? 'bg-[#F5F3FF] border-[#DDD6FE] text-[#7C3AED] shadow-2xs active:scale-95'
-                : 'bg-[#F9F9F7] border-[#E5E7EB] hover:bg-[#F4F4F2] text-[#64748B] active:scale-95'
-            }`}
-          >
-            <Tv
-              className={`w-4 h-4 mb-1 transition-colors ${
-                !isOnline
-                  ? 'text-[#94A3B8]'
-                  : deviceState.tv
-                  ? 'text-[#7C3AED]'
-                  : 'text-[#94A3B8]'
-              }`}
-            />
-            <span className="text-[11px] font-semibold block mb-1">TV</span>
-            <span
-              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                !isOnline
-                  ? 'bg-[#E2E8F0] text-[#64748B]'
-                  : deviceState.tv
-                  ? 'bg-[#16A34A] text-white'
-                  : 'bg-[#E2E8F0] text-[#64748B]'
-              }`}
-            >
-              {!isOnline ? 'OFF' : deviceState.tv ? 'ON' : 'OFF'}
-            </span>
-          </button>
         </div>
       </div>
-
-      {/* Footer Row: 24h Energy + Arrow button to open detail page */}
-      <div
-        className="px-5 sm:px-6 py-3.5 border-t border-[#F1F5F9] bg-[#F9F9F7] hover:bg-[#F4F4F2] flex items-center justify-between rounded-b-2xl transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          <div className="p-1 rounded-md bg-[#FEF7DB] text-[#C9A227]">
-            <Zap className="w-3.5 h-3.5" />
-          </div>
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="font-bold text-xs sm:text-sm text-[#0B1F3A]">
-              {isLinked ? `${energyDisplay} kWh` : '-- kWh'}
-            </span>
-            <span className="text-[11px] text-[#64748B]">24h</span>
-            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-              isLinked ? 'text-[#16A34A] bg-[#DCFCE7]' : 'text-slate-500 bg-slate-100'
-            }`}>
-              {isLinked ? powerDisplay : '-- W'}
-            </span>
-          </div>
-        </div>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpenDetail(room)
-          }}
-          className="flex items-center gap-1.5 text-xs font-bold text-[#0B1F3A] group-hover:text-[#C9A227] transition-all whitespace-nowrap cursor-pointer"
-          aria-label={`Open details for ${roomNumber}`}
-        >
-          <span>View Room</span>
-          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-        </button>
-      </div>
-    </div>
+    </article>
   )
 }

@@ -1,41 +1,29 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Search,
-  ChevronDown,
-  Sparkles,
-  BedDouble,
-  SlidersHorizontal,
-  RefreshCw,
-  AlertTriangle,
-  BellRing,
-  Moon,
-  Layers,
-  Plus,
-  Check,
-} from 'lucide-react'
+import { Search, ChevronDown, RefreshCw, Plus, Check, BedDouble, X } from 'lucide-react'
 import IoTRoomCard from './IoTRoomCard'
 import RoomModal from './RoomModal'
 import DeleteRoomModal from './DeleteRoomModal'
 import roomsService from '../services/roomsService'
 import { onSocketEvent } from '../services/socket'
+import { ROOM_STATUS, roomStatusOf } from './rooms/roomStatus'
 
-export default function RoomsGridScreen({
-  rooms = [],
-  onOpenRoomDetail,
-  onToggleDevice,
-  onRefreshRooms,
-}) {
+const STATUS_TABS = ['all', 'alert', 'request', 'dnd', 'occupied', 'vacant']
+
+const flattenBoard = (data) =>
+  (data?.floors || []).flatMap((f) => (f.rooms || []).map((r) => ({ ...r, floorNumber: f.number, floorName: f.name })))
+
+export default function RoomsGridScreen({ rooms = [], onOpenRoomDetail, onToggleDevice, onRefreshRooms }) {
   const navigate = useNavigate()
-  const [boardData, setBoardData] = useState(null)
   const [liveRooms, setLiveRooms] = useState(rooms)
+  const [currency, setCurrency] = useState('NGN')
   const [loading, setLoading] = useState(false)
+  const [loaded, setLoaded] = useState(rooms.length > 0)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'alert' | 'request' | 'dnd' | 'occupied' | 'vacant'
+  const [statusFilter, setStatusFilter] = useState('all')
   const [floorFilter, setFloorFilter] = useState('all')
   const [roomTypeFilter, setRoomTypeFilter] = useState('all')
 
-  // Modals & Toast State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [roomToEdit, setRoomToEdit] = useState(null)
   const [roomToDelete, setRoomToDelete] = useState(null)
@@ -46,58 +34,32 @@ export default function RoomsGridScreen({
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  // Sync props
+  // App keeps its own copy of the board (device toggles update it optimistically)
   useEffect(() => {
-    if (rooms && rooms.length > 0) {
-      setLiveRooms(rooms)
-    }
+    if (rooms && rooms.length > 0) setLiveRooms(rooms)
   }, [rooms])
 
-  // Fetch real rooms board from backend
   const fetchBoard = async () => {
     try {
       setLoading(true)
       const data = await roomsService.getRoomBoard()
-      if (data) {
-        setBoardData(data)
-        // Flatten all floors rooms if present
-        if (data.floors && Array.isArray(data.floors)) {
-          const flat = []
-          data.floors.forEach((f) => {
-            if (f.rooms) {
-              f.rooms.forEach((r) => flat.push({ ...r, floorNumber: f.number, floorName: f.name }))
-            }
-          })
-          if (flat.length > 0) {
-            setLiveRooms(flat)
-          }
-        }
-      }
+      if (data?.currency) setCurrency(data.currency)
+      const flat = flattenBoard(data)
+      if (data?.floors) setLiveRooms(flat)
     } catch (err) {
-      console.warn('Could not fetch backend room board (using current state):', err.message)
+      console.warn('Could not fetch room board:', err.message)
     } finally {
       setLoading(false)
+      setLoaded(true)
     }
   }
 
   useEffect(() => {
     fetchBoard()
-  }, [])
-
-  // Listen to live Socket.IO events
-  useEffect(() => {
-    // Single room updated on the fly
-    const unsubRoom = onSocketEvent('board:room', (roomSummary) => {
-      setLiveRooms((prev) =>
-        prev.map((r) => (r.id === roomSummary.id ? { ...r, ...roomSummary } : r))
-      )
+    const unsubRoom = onSocketEvent('board:room', (summary) => {
+      setLiveRooms((prev) => prev.map((r) => (r.id === summary.id ? { ...r, ...summary } : r)))
     })
-
-    // Whole board refreshed
-    const unsubRefresh = onSocketEvent('board:refresh', () => {
-      fetchBoard()
-    })
-
+    const unsubRefresh = onSocketEvent('board:refresh', () => fetchBoard())
     return () => {
       unsubRoom()
       unsubRefresh()
@@ -105,298 +67,250 @@ export default function RoomsGridScreen({
   }, [])
 
   const handleOpenDetail = (room) => {
-    if (onOpenRoomDetail) {
-      onOpenRoomDetail(room)
-    }
+    onOpenRoomDetail?.(room)
     navigate(`/rooms/${room.id || room.number}`)
+  }
+
+  const afterChange = async (msg) => {
+    triggerToast(msg)
+    await fetchBoard()
+    onRefreshRooms?.()
   }
 
   const handleCreateRoom = async (payload) => {
     const created = await roomsService.createRoom(payload)
-    triggerToast(`Suite ${created.number || payload.number} registered successfully`)
-    await fetchBoard()
-    if (onRefreshRooms) onRefreshRooms()
+    await afterChange(`Room ${created?.number || payload.number} added`)
   }
 
   const handleUpdateRoom = async (payload) => {
     if (!roomToEdit) return
     const updated = await roomsService.updateRoom(roomToEdit.id, payload)
-    triggerToast(`Suite ${updated?.number || roomToEdit.number} updated successfully`)
-    await fetchBoard()
-    if (onRefreshRooms) onRefreshRooms()
+    await afterChange(`Room ${updated?.number || roomToEdit.number} updated`)
   }
 
   const handleDeleteRoom = async (roomId) => {
     await roomsService.deleteRoom(roomId)
-    triggerToast('Suite removed from hotel inventory')
-    await fetchBoard()
-    if (onRefreshRooms) onRefreshRooms()
+    await afterChange('Room removed')
   }
 
-  // Filter logic
+  // Filter options come from the rooms themselves
+  const floorOptions = useMemo(() => {
+    const map = new Map()
+    for (const r of liveRooms) {
+      const num = r.floor?.number ?? r.floorNumber
+      if (num != null && !map.has(String(num))) map.set(String(num), r.floor?.name || r.floorName || `Floor ${num}`)
+    }
+    return [...map.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))
+  }, [liveRooms])
+
+  const typeOptions = useMemo(
+    () => [...new Set(liveRooms.map((r) => r.roomType?.name).filter(Boolean))].sort(),
+    [liveRooms]
+  )
+
+  const counts = useMemo(() => {
+    const c = { all: liveRooms.length, alert: 0, request: 0, dnd: 0, occupied: 0, vacant: 0 }
+    for (const r of liveRooms) c[roomStatusOf(r)]++
+    return c
+  }, [liveRooms])
+
+  const occupiedCount = liveRooms.filter((r) => r.occupied).length
+
+  const q = searchQuery.trim().toLowerCase()
   const filteredRooms = liveRooms.filter((r) => {
-    const numStr = String(r.number || '').toLowerCase()
-    const guestStr = String(r.guest?.name || r.guest || '').toLowerCase()
-    const typeStr = String(r.roomType?.name || r.tier || '').toLowerCase()
-    const q = searchQuery.toLowerCase()
-
-    const matchesSearch = numStr.includes(q) || guestStr.includes(q) || typeStr.includes(q)
-
-    // Status filter
-    let matchesStatus = true
-    const st = (r.status || '').toLowerCase()
-    if (statusFilter !== 'all') {
-      if (statusFilter === 'alert') matchesStatus = st === 'alert' || (r.openAlerts > 0)
-      else if (statusFilter === 'request') matchesStatus = st === 'request' || (r.openRequests > 0)
-      else if (statusFilter === 'dnd') matchesStatus = st === 'dnd' || r.dnd
-      else if (statusFilter === 'occupied') matchesStatus = st === 'occupied' || (r.occupied && st !== 'alert' && st !== 'request' && st !== 'dnd')
-      else if (statusFilter === 'vacant') matchesStatus = st === 'vacant' || st === 'available' || !r.occupied
-    }
-
-    // Floor filter
-    let matchesFloor = true
-    if (floorFilter !== 'all') {
-      const roomFloorNum = r.floor?.number !== undefined ? String(r.floor.number) : String(r.floorNumber || '')
-      matchesFloor = roomFloorNum === String(floorFilter)
-    }
-
-    // Room type filter
-    let matchesType = true
-    if (roomTypeFilter !== 'all') {
-      matchesType = typeStr.toLowerCase() === roomTypeFilter.toLowerCase()
-    }
-
-    return matchesSearch && matchesStatus && matchesFloor && matchesType
+    if (statusFilter !== 'all' && roomStatusOf(r) !== statusFilter) return false
+    if (floorFilter !== 'all' && String(r.floor?.number ?? r.floorNumber) !== floorFilter) return false
+    if (roomTypeFilter !== 'all' && r.roomType?.name !== roomTypeFilter) return false
+    if (!q) return true
+    return [r.number, r.guest?.name, r.roomType?.name].some((v) => String(v || '').toLowerCase().includes(q))
   })
 
-  // Dynamic counts from backend or derived
-  const counts = boardData?.counts || {
-    alert: liveRooms.filter((r) => (r.status || '').toLowerCase() === 'alert' || r.openAlerts > 0).length,
-    request: liveRooms.filter((r) => (r.status || '').toLowerCase() === 'request' || r.openRequests > 0).length,
-    dnd: liveRooms.filter((r) => (r.status || '').toLowerCase() === 'dnd' || r.dnd).length,
-    occupied: liveRooms.filter((r) => (r.status || '').toLowerCase() === 'occupied' || r.occupied).length,
-    vacant: liveRooms.filter((r) => (r.status || '').toLowerCase() === 'vacant' || (r.status || '').toLowerCase() === 'available' || !r.occupied).length,
-    total: liveRooms.length,
+  // Group by floor, keeping the API's most-urgent-first order inside each floor
+  const groups = useMemo(() => {
+    const map = new Map()
+    for (const r of filteredRooms) {
+      const num = r.floor?.number ?? r.floorNumber ?? 0
+      if (!map.has(num)) map.set(num, { num, name: r.floor?.name || r.floorName || `Floor ${num}`, rooms: [] })
+      map.get(num).rooms.push(r)
+    }
+    return [...map.values()].sort((a, b) => a.num - b.num)
+  }, [filteredRooms])
+
+  const filtersActive = statusFilter !== 'all' || floorFilter !== 'all' || roomTypeFilter !== 'all' || q
+  const clearFilters = () => {
+    setStatusFilter('all')
+    setFloorFilter('all')
+    setRoomTypeFilter('all')
+    setSearchQuery('')
   }
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold shadow-xl border border-white/20 animate-fade-in flex items-center gap-2">
-          <Check className="w-4 h-4 text-[#C9A227]" />
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0B1F3A] text-white shadow-xl text-xs font-semibold">
+          <Check className="w-4 h-4 text-[#FED255]" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Top Header matching Theme */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold tracking-widest text-[#7587A7] uppercase block mb-1">
-            HOTEL INVENTORY & IOT TELEMETRY (RELEASE 1 & 2)
-          </span>
-          <div className="flex items-center gap-3">
-            <h1 className="headline-xl">
-              Rooms & Suites Board
-            </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#E2E8F0] text-[#0B1F3A]">
-              {liveRooms.length} Units Online
-            </span>
-            <button
-              onClick={fetchBoard}
-              title="Refresh live board"
-              disabled={loading}
-              className="p-1.5 rounded-lg border border-[#E5E7EB] text-[#64748B] hover:text-[#0B1F3A] hover:bg-white transition-all cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-          <p className="body-md text-[#64748B] mt-1">
-            Live telemetry stream from connected door locks, AC thermostats, presence sensors, and power meters.
+          <h1 className="font-headline font-bold text-2xl text-[#0B1F3A]">Rooms</h1>
+          <p className="text-sm text-[#64748B] mt-0.5">
+            {counts.all} rooms · {occupiedCount} occupied · {counts.all - occupiedCount} free
+            {counts.alert + counts.request > 0 && (
+              <span className="text-[#B45309]"> · {counts.alert + counts.request} need attention</span>
+            )}
           </p>
         </div>
-
-        {/* Search Bar, Filters & Add Suite Button */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Add Suite Button */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={fetchBoard}
+            disabled={loading}
+            title="Refresh"
+            aria-label="Refresh rooms"
+            className="h-10 w-10 rounded-xl border border-[#E5E7EB] bg-white text-[#64748B] hover:text-[#0B1F3A] flex items-center justify-center cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="h-9 px-3.5 rounded-xl text-xs font-bold text-white bg-[#0B1F3A] hover:bg-[#16335C] transition-all flex items-center gap-2 shadow-xs cursor-pointer active:scale-95 shrink-0"
+            className="h-10 px-4 rounded-xl text-sm font-semibold text-white bg-[#0B1F3A] hover:bg-[#16335C] flex items-center gap-2 cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#C9A227]" />
-            <span>Add Suite</span>
+            <Plus className="w-4 h-4" />
+            Add room
           </button>
+        </div>
+      </div>
 
-          {/* Search Bar */}
-          <div className="relative w-56 md:w-64">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+      {/* Toolbar */}
+      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-2 flex flex-col xl:flex-row xl:items-center gap-2">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {STATUS_TABS.map((key) => {
+            const active = statusFilter === key
+            const meta = ROOM_STATUS[key]
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap flex items-center gap-2 transition-colors cursor-pointer ${
+                  active ? 'bg-[#0B1F3A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'
+                }`}
+              >
+                {meta && <span className={`w-2 h-2 rounded-full ${meta.dot}`} />}
+                {key === 'all' ? 'All' : meta.label}
+                <span className={`text-xs tabular-nums ${active ? 'text-white/70' : 'text-[#94A3B8]'}`}>{counts[key]}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
+          <div className="relative flex-1 min-w-[200px] xl:w-60 xl:flex-none">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search suite number, guest, type..."
-              className="hotel-input pl-10 pr-4 text-xs"
+              placeholder="Room, guest or type"
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] text-[13px] outline-none focus:bg-white focus:border-[#0B1F3A]"
             />
           </div>
-
-          {/* Floor Dropdown */}
-          <div className="relative">
-            <select
-              value={floorFilter}
-              onChange={(e) => setFloorFilter(e.target.value)}
-              className="hotel-input pr-9 text-xs font-semibold appearance-none cursor-pointer"
-            >
-              <option value="all">All Floors</option>
-              <option value="1">Floor 1</option>
-              <option value="2">Floor 2</option>
-              <option value="3">Floor 3</option>
-              <option value="4">Floor 4</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748B]" />
-          </div>
-
-          {/* Room Type Dropdown */}
-          <div className="relative">
-            <select
-              value={roomTypeFilter}
-              onChange={(e) => setRoomTypeFilter(e.target.value)}
-              className="hotel-input pr-9 text-xs font-semibold appearance-none cursor-pointer"
-            >
-              <option value="all">All Room Types</option>
-              <option value="standard">Standard</option>
-              <option value="deluxe">Deluxe</option>
-              <option value="suite">Suite</option>
-              <option value="executive">Executive</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748B]" />
-          </div>
-        </div>
-      </div>
-
-      {/* Real-time Status Filter Pills matching Postman collection parameters: status=alert,request,dnd,occupied,vacant */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-[#E5E7EB] shadow-[0_2px_8px_-2px_rgba(11,31,58,0.04)]">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {/* All */}
-          <button
-            onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-              statusFilter === 'all'
-                ? 'bg-[#0B1F3A] text-white shadow-xs'
-                : 'text-[#64748B] hover:text-[#0B1F3A] hover:bg-[#F4F4F2]'
-            }`}
-          >
-            All Units ({counts.total || liveRooms.length})
-          </button>
-
-          {/* Alert */}
-          <button
-            onClick={() => setStatusFilter('alert')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === 'alert'
-                ? 'bg-[#FEE2E2] text-[#DC2626] ring-1 ring-[#DC2626]/20'
-                : 'text-[#64748B] hover:text-[#DC2626] hover:bg-red-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#DC2626] animate-pulse" />
-            Alerts ({counts.alert || 0})
-          </button>
-
-          {/* Request */}
-          <button
-            onClick={() => setStatusFilter('request')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === 'request'
-                ? 'bg-[#FEF3C7] text-[#B45309] ring-1 ring-[#D97706]/20'
-                : 'text-[#64748B] hover:text-[#B45309] hover:bg-amber-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#D97706]" />
-            Requests ({counts.request || 0})
-          </button>
-
-          {/* DND */}
-          <button
-            onClick={() => setStatusFilter('dnd')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === 'dnd'
-                ? 'bg-[#F3E8FF] text-[#7E22CE] ring-1 ring-[#7E22CE]/20'
-                : 'text-[#64748B] hover:text-[#7E22CE] hover:bg-purple-50'
-            }`}
-          >
-            <Moon className="w-3 h-3 text-[#7E22CE]" />
-            DND ({counts.dnd || 0})
-          </button>
-
-          {/* Occupied */}
-          <button
-            onClick={() => setStatusFilter('occupied')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === 'occupied'
-                ? 'bg-[#DCFCE7] text-[#15803D] ring-1 ring-[#16A34A]/20'
-                : 'text-[#64748B] hover:text-[#15803D] hover:bg-green-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-            Occupied ({counts.occupied || 0})
-          </button>
-
-          {/* Vacant */}
-          <button
-            onClick={() => setStatusFilter('vacant')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === 'vacant'
-                ? 'bg-[#DBEAFE] text-[#1D4ED8] ring-1 ring-[#3B82F6]/20'
-                : 'text-[#64748B] hover:text-[#1D4ED8] hover:bg-blue-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
-            Vacant ({counts.vacant || 0})
-          </button>
-        </div>
-
-        <div className="text-xs text-[#64748B] font-medium hidden sm:block">
-          Showing <span className="font-bold text-[#0B1F3A]">{filteredRooms.length}</span> suites matching filters
-        </div>
-      </div>
-
-      {/* Room Cards Grid (Strictly 3 per row on desktop for optimal proportions) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredRooms.map((room) => (
-          <IoTRoomCard
-            key={room.id}
-            room={room}
-            onOpenDetail={handleOpenDetail}
-            onToggleDevice={onToggleDevice}
-            onEditRoom={(r) => setRoomToEdit(r)}
-            onDeleteRoom={(r) => setRoomToDelete(r)}
-            onUnlinkedNotice={() => triggerToast('Device is not linked')}
+          <FilterSelect value={floorFilter} onChange={setFloorFilter} allLabel="All floors" options={floorOptions} />
+          <FilterSelect
+            value={roomTypeFilter}
+            onChange={setRoomTypeFilter}
+            allLabel="All types"
+            options={typeOptions.map((t) => [t, t])}
           />
-        ))}
+        </div>
       </div>
 
-      {/* Add Room Modal */}
-      <RoomModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onSubmit={handleCreateRoom}
-      />
+      {/* Rooms */}
+      {!loaded ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-[268px] rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
+          ))}
+        </div>
+      ) : groups.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-[#CBD5E1] py-16 text-center">
+          <BedDouble className="w-8 h-8 text-[#94A3B8] mx-auto" />
+          <p className="mt-3 font-semibold text-[#0B1F3A]">{liveRooms.length ? 'No rooms match' : 'No rooms yet'}</p>
+          <p className="text-sm text-[#64748B] mt-1">
+            {liveRooms.length ? 'Try a different filter or search.' : 'Add your first room to get started.'}
+          </p>
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] hover:text-[#B58F1F] cursor-pointer"
+            >
+              <X className="w-4 h-4" /> Clear filters
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        groups.map((g) => (
+          <section key={g.num} className="space-y-3">
+            {groups.length > 1 || floorFilter === 'all' ? (
+              <div className="flex items-center gap-3">
+                <h2 className="text-sm font-bold text-[#0B1F3A]">{g.name}</h2>
+                <span className="text-xs text-[#94A3B8]">
+                  {g.rooms.length} room{g.rooms.length === 1 ? '' : 's'}
+                </span>
+                <div className="flex-1 h-px bg-[#E5E7EB]" />
+              </div>
+            ) : null}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5">
+              {g.rooms.map((room) => (
+                <IoTRoomCard
+                  key={room.id}
+                  room={room}
+                  currency={currency}
+                  onOpenDetail={handleOpenDetail}
+                  onToggleDevice={onToggleDevice}
+                  onEditRoom={setRoomToEdit}
+                  onDeleteRoom={setRoomToDelete}
+                />
+              ))}
+            </div>
+          </section>
+        ))
+      )}
 
-      {/* Edit Room Modal */}
-      <RoomModal
-        isOpen={Boolean(roomToEdit)}
-        onClose={() => setRoomToEdit(null)}
-        onSubmit={handleUpdateRoom}
-        room={roomToEdit}
-      />
-
-      {/* Delete Room Confirmation Modal */}
+      <RoomModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSubmit={handleCreateRoom} />
+      <RoomModal isOpen={Boolean(roomToEdit)} onClose={() => setRoomToEdit(null)} onSubmit={handleUpdateRoom} room={roomToEdit} />
       <DeleteRoomModal
         isOpen={Boolean(roomToDelete)}
         onClose={() => setRoomToDelete(null)}
         onConfirm={handleDeleteRoom}
         room={roomToDelete}
       />
+    </div>
+  )
+}
+
+function FilterSelect({ value, onChange, allLabel, options }) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 pl-3 pr-8 rounded-lg border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#334155] appearance-none cursor-pointer outline-none focus:border-[#0B1F3A]"
+      >
+        <option value="all">{allLabel}</option>
+        {options.map(([v, label]) => (
+          <option key={v} value={v}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748B]" />
     </div>
   )
 }

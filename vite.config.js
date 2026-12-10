@@ -18,6 +18,11 @@ export default defineConfig({
         target: 'https://smart-stay-api.onrender.com',
         changeOrigin: true,
       },
+      // Uploaded room photos live on the API server
+      '/uploads': {
+        target: 'https://smart-stay-api.onrender.com',
+        changeOrigin: true,
+      },
       '/health': {
         target: 'https://smart-stay-api.onrender.com',
         changeOrigin: true,

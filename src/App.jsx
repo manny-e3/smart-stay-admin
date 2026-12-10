@@ -7,6 +7,8 @@ import {
   useLocation,
 } from 'react-router-dom'
 import LoginScreen from './components/LoginScreen'
+import ForgotPasswordScreen from './components/auth/ForgotPasswordScreen'
+import ResetPasswordScreen from './components/auth/ResetPasswordScreen'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import DashboardContent from './components/DashboardContent'
@@ -278,6 +280,13 @@ export default function App() {
             )
           }
         />
+
+        {/* Public password recovery (the reset link from the email opens /reset-password?token=…) */}
+        <Route
+          path="/forgot-password"
+          element={isAuthenticated ? <Navigate to="/rooms" replace /> : <ForgotPasswordScreen />}
+        />
+        <Route path="/reset-password" element={<ResetPasswordScreen />} />
 
         {/* All Protected Routes: Enclosed in ProtectedRoute & Unified Console Shell */}
         <Route
