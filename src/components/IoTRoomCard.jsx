@@ -20,6 +20,9 @@ import {
   Gauge,
   Wind,
   Zap,
+  Droplets,
+  BatteryFull,
+  BatteryLow,
 } from 'lucide-react'
 import { resolvePhotoUrl } from '../utils/photoUrl'
 import { formatMoney } from '../utils/money'
@@ -98,24 +101,28 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
   const stop = (e) => e.stopPropagation()
 
   const air = airQuality(room.iaq)
-  const readings = online
-    ? [
-        {
-          icon: Thermometer,
-          iconCls: 'text-rose-500',
-          value: room.temp != null ? `${Math.round(Number(room.temp))}°C` : null,
-          label: room.humidity != null ? `${Math.round(Number(room.humidity))}% hum.` : 'Temp',
-        },
-        { icon: Gauge, iconCls: 'text-indigo-500', value: room.pressure != null ? `${Math.round(Number(room.pressure))}` : null, label: 'hPa' },
-        { icon: Wind, iconCls: 'text-emerald-500', value: air?.label ?? null, valueCls: air?.tone, label: 'Air' },
-        {
-          icon: Zap,
-          iconCls: 'text-amber-500',
-          value: room.power != null ? formatPower(room.power) : null,
-          label: room.energy24h != null ? `${room.energy24h} kWh` : 'Power',
-        },
-      ]
-    : []
+  // Always shown; values stay "—" until the room controller is linked and reporting
+  const live = (v) => (online && v != null && v !== '' ? v : null)
+  const battery = live(room.batteryPercentage)
+  const readings = [
+    { icon: Thermometer, iconCls: 'text-rose-500', value: live(room.temp) != null ? `${Math.round(Number(room.temp))}°C` : null, label: 'Temp' },
+    { icon: Droplets, iconCls: 'text-sky-500', value: live(room.humidity) != null ? `${Math.round(Number(room.humidity))}%` : null, label: 'Humidity' },
+    { icon: Gauge, iconCls: 'text-indigo-500', value: live(room.pressure) != null ? `${Math.round(Number(room.pressure))}` : null, label: 'hPa' },
+    { icon: Wind, iconCls: 'text-emerald-500', value: online ? air?.label ?? null : null, valueCls: air?.tone, label: 'Air quality' },
+    {
+      icon: online && room.lowBattery ? BatteryLow : BatteryFull,
+      iconCls: online && room.lowBattery ? 'text-red-500' : 'text-lime-600',
+      value: battery != null ? `${Math.round(Number(battery))}%` : null,
+      valueCls: online && room.lowBattery ? 'text-red-600' : undefined,
+      label: online && room.lowBattery ? 'Low battery' : 'Battery',
+    },
+    {
+      icon: Zap,
+      iconCls: 'text-amber-500',
+      value: live(room.power) != null ? formatPower(room.power) : null,
+      label: live(room.energy24h) != null ? `${room.energy24h} kWh` : 'Power',
+    },
+  ]
 
   // Switches are always shown; when the controller is offline or missing, clicking explains why
   const switches = (className) => (
@@ -278,25 +285,21 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
           </div>
         )}
 
-        {/* Live room readings: temperature, pressure, air quality, power */}
-        {online && (
-          <div className="mt-auto pt-3 border-t border-[#F1F5F9] grid grid-cols-4 gap-1.5">
-            {readings.map(({ icon: Icon, iconCls, value, valueCls, label }, i) => (
-              <div key={i}className="rounded-lg bg-[#F8FAFC] px-1.5 py-2 text-center min-w-0">
-                <Icon className={`w-3.5 h-3.5 mx-auto ${iconCls}`} />
-                <div className={`mt-1 text-[13px] font-bold leading-none tabular-nums truncate ${value ? valueCls || 'text-[#0B1F3A]' : 'text-[#CBD5E1]'}`}>
-                  {value ?? '—'}
-                </div>
-                <div className="mt-0.5 text-[10px] text-[#94A3B8] truncate">{label}</div>
+        {/* Room readings: temperature, humidity, pressure, air quality, battery, power */}
+        <div className="mt-auto pt-3 border-t border-[#F1F5F9] grid grid-cols-3 gap-1.5">
+          {readings.map(({ icon: Icon, iconCls, value, valueCls, label }) => (
+            <div key={label} className="rounded-lg bg-[#F8FAFC] px-1.5 py-2 text-center min-w-0" title={value ? `${label}: ${value}` : `${label}: no reading`}>
+              <Icon className={`w-3.5 h-3.5 mx-auto ${value ? iconCls : 'text-[#CBD5E1]'}`} />
+              <div className={`mt-1 text-[13px] font-bold leading-none tabular-nums truncate ${value ? valueCls || 'text-[#0B1F3A]' : 'text-[#CBD5E1]'}`}>
+                {value ?? '—'}
               </div>
-            ))}
-          </div>
-        )}
+              <div className="mt-0.5 text-[10px] text-[#94A3B8] truncate">{label}</div>
+            </div>
+          ))}
+        </div>
 
-        {/* Room controller. On phones the switches are in the title row, so this only shows the offline / not linked note */}
-        <div
-          className={`${online ? 'hidden sm:flex' : 'flex mt-auto pt-3 border-t border-[#F1F5F9]'} items-center justify-between gap-2 sm:min-h-[36px]`}
-        >
+        {/* Room controller status. On phones the switches are in the title row */}
+        <div className="flex pt-1 items-center justify-between gap-2 sm:min-h-[36px]">
           {online ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
