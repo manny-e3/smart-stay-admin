@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import staysService from '../services/staysService'
+import { roomOptionLabel } from './rooms/roomStatus'
 
 /**
  * Move Room Modal
@@ -712,7 +713,7 @@ export function EditReservationModal({ isOpen, onClose, stay, rooms = [], onSucc
                   <option value="">Unassigned (Assign at Check-In)</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      Room {r.number} ({r.roomType || 'Standard'}) - Floor {r.floor}
+                      {roomOptionLabel(r)}
                     </option>
                   ))}
                 </select>

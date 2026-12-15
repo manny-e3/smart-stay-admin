@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
-  Home,
   LayoutGrid,
   BedDouble,
   Compass,
@@ -23,6 +22,7 @@ import {
   CreditCard,
   Wallet,
   Tags,
+  UtensilsCrossed,
 } from 'lucide-react'
 
 const COLLAPSE_KEY = 'smartstay.sidebar.collapsed'
@@ -37,6 +37,7 @@ function readCollapsed() {
 }
 
 import { useAuth } from '../context/AuthContext'
+import logo from '../assets/smartstay-logo.png'
 
 export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) {
   const navigate = useNavigate()
@@ -52,6 +53,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'front-desk', label: 'Front Desk', icon: Compass, path: '/front-desk' },
         { id: 'housekeeping', label: 'Housekeeping', icon: Sparkles, path: '/housekeeping' },
         { id: 'requests', label: 'Service Requests', icon: CheckSquare, path: '/requests' },
+        { id: 'room-service', label: 'Room Service', icon: UtensilsCrossed, path: '/room-service' },
         { id: 'alerts', label: 'Maintenance Alerts', icon: Bell, path: '/alerts' },
       ],
     },
@@ -142,18 +144,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         <div className="flex items-center justify-between px-2 mb-5 shrink-0">
           <div
             onClick={() => handleNavClick('/dashboard')}
-            className="flex items-center gap-3 cursor-pointer group"
+            className="cursor-pointer group"
+            role="link"
+            aria-label="SmartStay dashboard"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#FED255] to-[#C9A227] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-              <Home className="w-4 h-4 text-[#0B1F3A] stroke-[2.5]" />
-            </div>
-            <div>
-              <div className="font-headline font-bold text-base tracking-wide text-white leading-tight">
-                SmartStay
-              </div>
-              <div className="text-[9px] font-bold tracking-[0.15em] text-[#7587A7] uppercase">
-                HOSPITALITY CORE
-              </div>
+            <div className="bg-white rounded-xl px-3 py-1.5 shadow-xs group-hover:scale-[1.02] transition-transform">
+              <img src={logo} alt="SmartStay" className="h-8 w-auto" />
             </div>
           </div>
 

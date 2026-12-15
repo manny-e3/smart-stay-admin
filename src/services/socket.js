@@ -52,6 +52,7 @@ export function initSocket() {
     'dustbin:updated',
     'request:created',
     'request:updated',
+    'roomservice:order',
     'alert:created',
     'alert:updated',
     'feedback:created',

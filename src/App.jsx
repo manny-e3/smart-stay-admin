@@ -35,6 +35,7 @@ import PosTerminalView from './components/PosTerminalView'
 import InventoryManagementView from './components/InventoryManagementView'
 import ProcurementView from './components/ProcurementView'
 import FolioBillingView from './components/FolioBillingView'
+import RoomServiceView from './components/RoomServiceView'
 import AiStaffCopilotModal from './components/AiStaffCopilotModal'
 import ReservationModal from './components/ReservationModal'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -404,6 +405,7 @@ export default function App() {
 
                       {/* Guest Service Requests Management */}
                       <Route path="/requests" element={<RequestsView />} />
+                      <Route path="/room-service" element={<RoomServiceView />} />
 
                       {/* Guest Feedback & Ratings Dashboard */}
                       <Route path="/feedback" element={<FeedbackView />} />

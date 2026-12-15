@@ -31,12 +31,14 @@ import GuestDossierModal from './GuestDossierModal'
 import ReservationModal from './ReservationModal'
 import { MoveRoomModal, ExtendStayModal, AccessCodeModal, EditReservationModal, AdminQrScannerModal } from './StayActionModals'
 
+// Tabs with `search` load from the stays search (status: undefined = every booking); the others come from today's manifest
 const TABS = [
+  { id: 'all', label: 'All', search: true },
   { id: 'arrivals', label: 'Arriving today' },
   { id: 'departures', label: 'Leaving today' },
-  { id: 'in_house', label: 'In house', status: 'checked_in' },
-  { id: 'upcoming', label: 'Upcoming', status: 'reserved' },
-  { id: 'past', label: 'Past', status: 'checked_out,cancelled,no_show' },
+  { id: 'in_house', label: 'In house', search: true, status: 'checked_in' },
+  { id: 'upcoming', label: 'Upcoming', search: true, status: 'reserved' },
+  { id: 'past', label: 'Past', search: true, status: 'checked_out,cancelled,no_show' },
 ]
 
 const STAY_STATUS = {
@@ -56,7 +58,7 @@ const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString([], { hour: 'numeric'
 const nights = (s) => Math.max(1, Math.round((new Date(s.departure) - new Date(s.arrival)) / 86400000))
 
 export default function FrontDeskView() {
-  const [tab, setTab] = useState('arrivals')
+  const [tab, setTab] = useState('all')
   const [manifest, setManifest] = useState(null)
   const [stays, setStays] = useState([])
   const [rooms, setRooms] = useState([])
@@ -95,17 +97,17 @@ export default function FrontDeskView() {
   }, [])
 
   const loadStays = useCallback(async () => {
-    if (!activeTab?.status) return
+    if (!activeTab?.search) return
     try {
       setLoadingStays(true)
-      const data = await staysService.searchStays({ status: activeTab.status, q: debounced || undefined, limit: 100 })
+      const data = await staysService.searchStays({ status: activeTab.status || undefined, q: debounced || undefined, limit: 100 })
       setStays(data?.items || [])
     } catch (err) {
       showToast(err.message || 'Could not load stays')
     } finally {
       setLoadingStays(false)
     }
-  }, [activeTab?.status, debounced])
+  }, [activeTab?.search, activeTab?.status, debounced])
 
   const reload = useCallback(async () => {
     setRefreshing(true)
@@ -141,6 +143,11 @@ export default function FrontDeskView() {
       return list.filter((s) =>
         [guestName(s), s.room?.number, s.reference, s.guest?.email, s.guest?.phone].some((v) => String(v || '').toLowerCase().includes(q))
       )
+    }
+    if (tab === 'all') {
+      // Guests in house first, then upcoming reservations, then finished stays (each newest first, as the API returns them)
+      const rank = { checked_in: 0, reserved: 1 }
+      return [...stays].sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2))
     }
     return stays
   }, [tab, manifest, stays, debounced])
@@ -344,7 +351,7 @@ export default function FrontDeskView() {
           <div className="py-16 text-center">
             <Inbox className="w-8 h-8 text-[#CBD5E1] mx-auto" />
             <p className="mt-3 font-semibold text-[#0B1F3A]">{emptyTitle(tab, debounced)}</p>
-            {!debounced && tab === 'upcoming' && (
+            {!debounced && (tab === 'upcoming' || tab === 'all') && (
               <button
                 type="button"
                 onClick={() => setIsReservationOpen(true)}
@@ -440,6 +447,7 @@ export default function FrontDeskView() {
 function emptyTitle(tab, q) {
   if (q) return 'No stays match your search'
   return {
+    all: 'No bookings yet',
     arrivals: 'No more arrivals today',
     departures: 'Nobody is leaving today',
     in_house: 'No guests in house',

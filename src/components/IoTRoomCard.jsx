@@ -16,8 +16,10 @@ import {
   LogIn,
   Sparkles,
   Thermometer,
-  Droplets,
   WifiOff,
+  Gauge,
+  Wind,
+  Zap,
 } from 'lucide-react'
 import { resolvePhotoUrl } from '../utils/photoUrl'
 import { formatMoney } from '../utils/money'
@@ -31,6 +33,22 @@ const RELAYS = [
   { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-600 ring-violet-500/30' },
   { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-600 ring-emerald-500/30' },
 ]
+
+/** Air quality comes as a word ("Good") or a BME680 IAQ index (0–500, lower is better). */
+function airQuality(iaq) {
+  if (iaq == null || iaq === '') return null
+  const n = Number(iaq)
+  const label = Number.isFinite(n)
+    ? n <= 50 ? 'Good' : n <= 100 ? 'Fair' : n <= 200 ? 'Poor' : 'Bad'
+    : String(iaq)
+  const tone = /good|excellent/i.test(label) ? 'text-emerald-600' : /fair|moderate/i.test(label) ? 'text-amber-600' : 'text-red-600'
+  return { label, tone }
+}
+
+const formatPower = (w) => {
+  const n = Number(w)
+  return n >= 1000 ? `${(n / 1000).toFixed(1)} kW` : `${Math.round(n)} W`
+}
 
 function parseImages(images) {
   if (Array.isArray(images)) return images
@@ -79,13 +97,67 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
 
   const stop = (e) => e.stopPropagation()
 
+  const air = airQuality(room.iaq)
+  const readings = online
+    ? [
+        {
+          icon: Thermometer,
+          iconCls: 'text-rose-500',
+          value: room.temp != null ? `${Math.round(Number(room.temp))}°C` : null,
+          label: room.humidity != null ? `${Math.round(Number(room.humidity))}% hum.` : 'Temp',
+        },
+        { icon: Gauge, iconCls: 'text-indigo-500', value: room.pressure != null ? `${Math.round(Number(room.pressure))}` : null, label: 'hPa' },
+        { icon: Wind, iconCls: 'text-emerald-500', value: air?.label ?? null, valueCls: air?.tone, label: 'Air' },
+        {
+          icon: Zap,
+          iconCls: 'text-amber-500',
+          value: room.power != null ? formatPower(room.power) : null,
+          label: room.energy24h != null ? `${room.energy24h} kWh` : 'Power',
+        },
+      ]
+    : []
+
+  // Switches are always shown; when the controller is offline or missing, clicking explains why
+  const switches = (className) => (
+    <div className={`items-center gap-1 shrink-0 ${className}`} onClick={stop}>
+      {RELAYS.map(({ key, label, icon: Icon, on }) => {
+        const isOn = Boolean(devices[key])
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onToggleDevice?.(room.id, key)}
+            title={
+              !linked
+                ? `${label}: no room controller linked`
+                : !online
+                  ? `${label}: room controller offline`
+                  : `${label}: ${isOn ? 'on' : 'off'} — click to turn ${isOn ? 'off' : 'on'}`
+            }
+            aria-pressed={isOn}
+            aria-label={`${label} ${isOn ? 'on' : 'off'}`}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center ring-1 ring-inset transition cursor-pointer active:scale-95 ${
+              isOn
+                ? on
+                : online
+                  ? 'bg-white text-[#94A3B8] ring-[#E2E8F0] hover:text-[#475569]'
+                  : 'bg-[#F8FAFC] text-[#CBD5E1] ring-[#EEF2F6]'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <article
       onClick={() => onOpenDetail(room)}
-      className="group relative bg-white rounded-2xl border border-[#E5E7EB] hover:border-[#CBD5E1] hover:shadow-[0_10px_30px_-12px_rgba(11,31,58,0.18)] transition-all duration-200 flex flex-col overflow-hidden cursor-pointer"
+      className="group relative bg-white rounded-2xl border border-[#E5E7EB] hover:border-[#CBD5E1] hover:shadow-[0_10px_30px_-12px_rgba(11,31,58,0.18)] transition-all duration-200 flex flex-col cursor-pointer"
     >
-      {/* Photo */}
-      <div className="relative h-28 bg-[#0B1F3A]/5 overflow-hidden">
+      {/* Photo (clipped on its own so the options menu below can open past it) */}
+      <div className="relative h-28 bg-[#0B1F3A]/5 overflow-hidden rounded-t-2xl">
         <img
           src={photo}
           alt=""
@@ -97,8 +169,10 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
         <StatusChip status={status} className="absolute top-3 left-3 bg-white/95 shadow-sm" />
+      </div>
 
-        <div className="absolute top-2.5 right-2.5" ref={menuRef} onClick={stop}>
+      {/* Options menu: outside the photo so it isn't cut off */}
+      <div className="absolute top-2.5 right-2.5 z-30" ref={menuRef} onClick={stop}>
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -140,7 +214,6 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
               </button>
             </div>
           )}
-        </div>
       </div>
 
       <div className="p-4 flex-1 flex flex-col gap-3">
@@ -153,13 +226,15 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
 
         {/* Title + price */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h3 className="font-headline font-bold text-[17px] text-[#0B1F3A] leading-tight truncate">{roomLabel(room.number)}</h3>
             <p className="text-xs text-[#64748B] mt-0.5 truncate">
               {typeName}
               {floorName ? ` · ${floorName}` : ''}
             </p>
           </div>
+          {/* On phones the switches sit up here, next to the room name */}
+          {switches('flex sm:hidden self-center')}
           {price != null && Number(price) > 0 && (
             <div className="text-right shrink-0">
               <div className="text-sm font-bold text-[#0B1F3A]">{formatMoney(price, currency)}</div>
@@ -203,23 +278,30 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
           </div>
         )}
 
-        {/* Room controller */}
-        <div className="mt-auto pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 min-h-[44px]">
-          {online ? (
-              <div className="flex items-center gap-3 text-xs text-[#475569]">
-                {room.temp != null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Thermometer className="w-3.5 h-3.5 text-rose-500" />
-                    {Math.round(Number(room.temp))}°C
-                  </span>
-                )}
-                {room.humidity != null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Droplets className="w-3.5 h-3.5 text-sky-500" />
-                    {Math.round(Number(room.humidity))}%
-                  </span>
-                )}
+        {/* Live room readings: temperature, pressure, air quality, power */}
+        {online && (
+          <div className="mt-auto pt-3 border-t border-[#F1F5F9] grid grid-cols-4 gap-1.5">
+            {readings.map(({ icon: Icon, iconCls, value, valueCls, label }, i) => (
+              <div key={i}className="rounded-lg bg-[#F8FAFC] px-1.5 py-2 text-center min-w-0">
+                <Icon className={`w-3.5 h-3.5 mx-auto ${iconCls}`} />
+                <div className={`mt-1 text-[13px] font-bold leading-none tabular-nums truncate ${value ? valueCls || 'text-[#0B1F3A]' : 'text-[#CBD5E1]'}`}>
+                  {value ?? '—'}
+                </div>
+                <div className="mt-0.5 text-[10px] text-[#94A3B8] truncate">{label}</div>
               </div>
+            ))}
+          </div>
+        )}
+
+        {/* Room controller. On phones the switches are in the title row, so this only shows the offline / not linked note */}
+        <div
+          className={`${online ? 'hidden sm:flex' : 'flex mt-auto pt-3 border-t border-[#F1F5F9]'} items-center justify-between gap-2 sm:min-h-[36px]`}
+        >
+          {online ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Live
+            </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] min-w-0">
               {linked ? (
@@ -235,37 +317,7 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
               )}
             </span>
           )}
-          {/* Switches are always shown; when the controller is offline or missing, clicking explains why */}
-          <div className="flex items-center gap-1 shrink-0" onClick={stop}>
-            {RELAYS.map(({ key, label, icon: Icon, on }) => {
-              const isOn = Boolean(devices[key])
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => onToggleDevice?.(room.id, key)}
-                  title={
-                    !linked
-                      ? `${label}: no room controller linked`
-                      : !online
-                        ? `${label}: room controller offline`
-                        : `${label}: ${isOn ? 'on' : 'off'} — click to turn ${isOn ? 'off' : 'on'}`
-                  }
-                  aria-pressed={isOn}
-                  aria-label={`${label} ${isOn ? 'on' : 'off'}`}
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center ring-1 ring-inset transition cursor-pointer active:scale-95 ${
-                    isOn
-                      ? on
-                      : online
-                        ? 'bg-white text-[#94A3B8] ring-[#E2E8F0] hover:text-[#475569]'
-                        : 'bg-[#F8FAFC] text-[#CBD5E1] ring-[#EEF2F6]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
-              )
-            })}
-          </div>
+          {switches('hidden sm:flex')}
         </div>
       </div>
     </article>

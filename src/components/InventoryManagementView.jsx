@@ -22,6 +22,7 @@ import {
 import inventoryService from '../services/inventoryService'
 import roomsService from '../services/roomsService'
 import { useAuth } from '../context/AuthContext'
+import { roomOptionLabel } from './rooms/roomStatus'
 
 const MANAGE_ROLES = ['manager', 'admin']
 const STOCK_ROLES = ['service', 'maintenance', 'manager', 'admin']
@@ -1042,7 +1043,8 @@ export default function InventoryManagementView() {
                   <option value="">Select room...</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      Room {r.number} ({r.roomType || 'Standard'} - {r.status})
+                      {roomOptionLabel(r)}
+                      {r.occupied ? ' · occupied' : ''}
                     </option>
                   ))}
                 </select>

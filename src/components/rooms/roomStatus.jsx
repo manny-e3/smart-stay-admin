@@ -38,6 +38,17 @@ export function controllerState(room) {
   return { linked, online }
 }
 
+/** Room type / floor may arrive as text or as { id, name } / { name, number } objects, depending on the endpoint. */
+const textOf = (v) => (v == null ? '' : typeof v === 'object' ? v.name ?? (v.number != null ? `Floor ${v.number}` : '') : String(v))
+
+/** Label for a room in a <select>: "Room 101 · Standard · Floor 1". Always a string, never an object. */
+export function roomOptionLabel(r) {
+  const type = textOf(r.roomType ?? r.room_type ?? r.tier)
+  const floorRaw = r.floor ?? r.floorName
+  const floor = typeof floorRaw === 'object' ? textOf(floorRaw) : floorRaw != null && floorRaw !== '' ? `Floor ${floorRaw}` : ''
+  return [roomLabel(r.number), type, floor].filter(Boolean).join(' · ')
+}
+
 export const roomLabel = (number) => (String(number ?? '').startsWith('Room') ? String(number) : `Room ${number ?? ''}`)
 
 export const shortDate = (value) =>

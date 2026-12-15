@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { KeyRound, ShieldCheck, BedDouble, Sparkles, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { ShieldCheck, BedDouble, Sparkles, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
+import logo from '../../assets/smartstay-logo.png'
 
 /**
  * Split-screen shell for the staff sign-in, forgot-password and reset-password pages:
@@ -13,11 +14,8 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
         <div className="absolute -top-32 -right-24 w-[420px] h-[420px] rounded-full bg-[#FED255]/[0.07]" />
         <div className="absolute -bottom-40 -left-24 w-[380px] h-[380px] rounded-full bg-white/[0.04]" />
 
-        <div className="relative flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#FED255] flex items-center justify-center">
-            <KeyRound className="w-5 h-5 text-[#0B1F3A] stroke-[2.4]" />
-          </div>
-          <span className="font-headline font-bold text-xl tracking-tight">SmartStay</span>
+        <div className="relative self-start bg-white rounded-2xl px-4 py-2.5 shadow-sm">
+          <img src={logo} alt="SmartStay" className="h-10 w-auto" />
         </div>
 
         <div className="relative max-w-md">
@@ -50,11 +48,8 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
       <main className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-[400px]">
           {/* Compact brand on small screens */}
-          <div className="lg:hidden flex items-center gap-2.5 mb-10">
-            <div className="w-9 h-9 rounded-xl bg-[#0B1F3A] flex items-center justify-center">
-              <KeyRound className="w-4 h-4 text-[#FED255] stroke-[2.4]" />
-            </div>
-            <span className="font-headline font-bold text-lg text-[#0B1F3A] tracking-tight">SmartStay</span>
+          <div className="lg:hidden mb-10">
+            <img src={logo} alt="SmartStay" className="h-11 w-auto mix-blend-multiply" />
           </div>
 
           <h1 className="font-headline font-bold text-[28px] leading-tight text-[#0F172A] tracking-tight">{title}</h1>

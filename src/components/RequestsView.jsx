@@ -22,6 +22,7 @@ import {
 import requestsService from '../services/requestsService'
 import roomsService from '../services/roomsService'
 import { onSocketEvent } from '../services/socket'
+import { roomOptionLabel } from './rooms/roomStatus'
 
 export default function RequestsView() {
   const [requests, setRequests] = useState([])
@@ -611,7 +612,7 @@ export default function RequestsView() {
                   <option value="">Select suite...</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      Room {r.number} ({r.roomType || 'Standard'}) - Floor {r.floor}
+                      {roomOptionLabel(r)}
                     </option>
                   ))}
                 </select>
