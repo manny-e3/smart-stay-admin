@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import alertsService from '../services/alertsService'
+import roomsService from '../services/roomsService'
 import { onSocketEvent } from '../services/socket'
 import StaffProfileModal from './StaffProfileModal'
 
@@ -74,29 +75,44 @@ export default function Header({
     return () => unsub()
   }, [])
 
+  // Occupancy and room controllers online, from the room board (shared with the other screens)
+  const [hotelStats, setHotelStats] = useState(null)
+  useEffect(() => {
+    let cancelled = false
+    async function loadStats() {
+      try {
+        const board = await roomsService.getRoomBoard()
+        const rooms = (board?.floors || []).flatMap((f) => f.rooms || [])
+        if (cancelled || !rooms.length) return
+        setHotelStats({
+          total: rooms.length,
+          occupied: rooms.filter((r) => r.occupied).length,
+          hubsLinked: rooms.filter((r) => r.hubDeviceId).length,
+          hubsOnline: rooms.filter((r) => r.hubOnline).length,
+        })
+      } catch {
+        // header figures are optional
+      }
+    }
+    loadStats()
+    const id = setInterval(loadStats, 60_000)
+    const unsub = onSocketEvent('board:refresh', loadStats)
+    return () => {
+      cancelled = true
+      clearInterval(id)
+      unsub()
+    }
+  }, [])
+
+  const statsLine = hotelStats
+    ? `OCCUPANCY ${Math.round((hotelStats.occupied / hotelStats.total) * 100)}% (${hotelStats.occupied}/${hotelStats.total}) • ${hotelStats.hubsOnline} OF ${hotelStats.hubsLinked} ROOM CONTROLLERS ONLINE`
+    : ''
+
   const getHeaderContext = () => {
-    if (location.pathname === '/schedules') {
-      return {
-        top: 'SmartStay Hotel • Schedules Automation (Release 2)',
-        bottom: 'OCCUPANCY 94% • 26 UNITS MONITORED',
-      }
-    }
-    if (location.pathname === '/energy') {
-      return {
-        top: 'SmartStay Hotel • Energy Analytics (Release 2)',
-        bottom: 'OCCUPANCY 94% • 26 UNITS MONITORED',
-      }
-    }
-    if (location.pathname === '/alerts') {
-      return {
-        top: 'SmartStay Hotel • Maintenance & Hardware Alerts',
-        bottom: 'TELEMETRY LIVE • 26 ROOMS SCANNED',
-      }
-    }
-    return {
-      top: 'SmartStay Hotel • Staff Operations Console',
-      bottom: 'OCCUPANCY 94% • LIVE HARDWARE TELEMETRY',
-    }
+    if (location.pathname === '/schedules') return { top: 'SmartStay Hotel • Schedules', bottom: statsLine }
+    if (location.pathname === '/energy') return { top: 'SmartStay Hotel • Energy Analytics', bottom: statsLine }
+    if (location.pathname === '/alerts') return { top: 'SmartStay Hotel • Maintenance & Hardware Alerts', bottom: statsLine }
+    return { top: 'SmartStay Hotel • Staff Operations Console', bottom: statsLine }
   }
 
   const headerContext = getHeaderContext()
