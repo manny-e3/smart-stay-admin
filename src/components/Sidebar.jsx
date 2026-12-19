@@ -99,16 +99,16 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'front-desk', label: 'Front Desk', icon: Compass, path: '/front-desk' },
         { id: 'housekeeping', label: 'Housekeeping', icon: Sparkles, path: '/housekeeping' },
         { id: 'requests', label: 'Service Requests', icon: CheckSquare, path: '/requests' },
-        { id: 'room-service', label: 'Room Service', icon: UtensilsCrossed, path: '/room-service' },
+        { id: 'room-service', label: 'Room Service', icon: UtensilsCrossed, path: '/room-service', minTier: 2 },
         { id: 'alerts', label: 'Maintenance Alerts', icon: Bell, path: '/alerts' },
       ],
     },
     {
       title: 'INVENTORY & FINANCE',
       items: [
-        { id: 'inventory', label: 'Stock & Minibar', icon: Package, path: '/inventory' },
-        { id: 'procurement', label: 'Procurement POs', icon: Truck, path: '/procurement' },
-        { id: 'finance', label: 'Folio Billing', icon: Receipt, path: '/finance' },
+        { id: 'inventory', label: 'Stock & Minibar', icon: Package, path: '/inventory', minTier: 2 },
+        { id: 'procurement', label: 'Procurement POs', icon: Truck, path: '/procurement', minTier: 2 },
+        { id: 'finance', label: 'Folio Billing', icon: Receipt, path: '/finance', minTier: 2 },
         { id: 'payments', label: 'Payments', icon: CreditCard, path: '/payments' },
       ],
     },
@@ -122,8 +122,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
     {
       title: 'AUTOMATION & TELEMETRY',
       items: [
-        { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy' },
-        { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins' },
+        { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy', minTier: 2 },
+        { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins', minTier: 3 },
       ],
     },
     {
@@ -137,11 +137,19 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
     },
   ]
 
+  const currentTier = !isSuperAdmin && staff?.hotelPlan?.tier ? staff.hotelPlan.tier : 3
+  const visibleHotelSections = hotelSections
+    .map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => !item.minTier || currentTier >= item.minTier),
+    }))
+    .filter((sec) => sec.items.length > 0)
+
   const navSections = isSuperAdmin
     ? inspectedHotelId
-      ? [...platformSections, ...hotelSections]
+      ? [...platformSections, ...visibleHotelSections]
       : platformSections
-    : hotelSections
+    : visibleHotelSections
 
   // Check if a path is active
   const isPathActive = (item) => {
