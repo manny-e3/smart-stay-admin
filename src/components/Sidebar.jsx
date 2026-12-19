@@ -62,7 +62,10 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
     if (!isSuperAdmin) return
     platformService
       .listHotels({ limit: 100 })
-      .then((res) => setPlatformHotels(Array.isArray(res?.data) ? res.data : []))
+      .then((res) => {
+        const items = res?.items ?? res?.data
+        setPlatformHotels(Array.isArray(items) ? items : [])
+      })
       .catch(() => {})
   }, [isSuperAdmin])
 

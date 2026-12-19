@@ -85,7 +85,11 @@ export default function App() {
     }
   }, [location.pathname])
 
-  const savedRoute = isSuperAdmin ? '/platform' : (localStorage.getItem('smartstay_last_route') || '/rooms')
+  const lastRoute = localStorage.getItem('smartstay_last_route')
+  const defaultRoute = isSuperAdmin ? '/platform' : '/rooms'
+  const savedRoute = isSuperAdmin
+    ? (lastRoute?.startsWith('/platform') ? lastRoute : '/platform')
+    : (lastRoute || '/rooms')
 
   const showToast = (msg) => {
     setToastMessage(msg)
@@ -282,14 +286,14 @@ export default function App() {
       )}
 
       <Routes>
-        {/* Public Login Route: If already authenticated, redirect to /rooms */}
+        {/* Public Login Route: If already authenticated, redirect to intended route or role default */}
         <Route
           path="/login"
           element={
             isAuthenticated ? (
-              <Navigate to="/rooms" replace />
+              <Navigate to={location.state?.from?.pathname || defaultRoute} replace />
             ) : (
-              <LoginScreen onLogin={() => navigate('/rooms')} />
+              <LoginScreen onLogin={() => navigate(location.state?.from?.pathname || defaultRoute)} />
             )
           }
         />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Plus, Search, ShieldCheck, BedDouble, Users, CheckCircle2, Ban, X, Loader2, ExternalLink } from 'lucide-react'
+import { Building2, Plus, Search, ShieldCheck, BedDouble, Users, CheckCircle2, Ban, X, Loader2, ExternalLink, Eye, EyeOff } from 'lucide-react'
 import platformService from '../services/platformService'
 import { setInspectedHotelId } from '../services/apiClient'
 
@@ -12,6 +12,7 @@ export default function PlatformView() {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -39,7 +40,8 @@ export default function PlatformView() {
         platformService.listHotels({ q: q || undefined, status: statusFilter || undefined, limit: 100 }),
       ])
       setOverview(ov)
-      setHotels(Array.isArray(list?.data) ? list.data : [])
+      const items = list?.items ?? list?.data
+      setHotels(Array.isArray(items) ? items : [])
     } catch (err) {
       setError(err.message || 'Failed to load hotels')
     } finally {
@@ -121,6 +123,10 @@ export default function PlatformView() {
           <Plus className="w-4 h-4" /> Onboard Hotel
         </button>
       </div>
+
+      {error && !modalOpen && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">{error}</div>
+      )}
 
       {/* Overview Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -319,15 +325,25 @@ export default function PlatformView() {
                   </label>
                 </div>
                 <label className="block text-xs font-semibold text-[#475569] mt-3">
-                  Temporary Password (min 10 chars, letter + number)
-                  <input
-                    required
-                    type="password"
-                    minLength={10}
-                    value={form.adminPassword}
-                    onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-sm font-normal"
-                  />
+                  Temporary Password (min 6 chars)
+                  <div className="relative mt-1">
+                    <input
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      minLength={6}
+                      value={form.adminPassword}
+                      onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
+                      className="w-full pl-3 pr-10 py-2 rounded-xl border border-[#E5E7EB] text-sm font-normal"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </label>
               </div>
               <div className="flex justify-end gap-2 pt-2">

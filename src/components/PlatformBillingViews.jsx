@@ -388,7 +388,7 @@ export function PlatformTransactionsView() {
     try {
       const [tx, h] = await Promise.all([platformService.listTransactions(), platformService.listHotels({ limit: 100 })])
       setRows(Array.isArray(tx) ? tx : [])
-      const hList = Array.isArray(h?.data) ? h.data : []
+      const hList = Array.isArray(h?.items) ? h.items : Array.isArray(h?.data) ? h.data : []
       setHotels(hList)
       if (!form.hotelId && hList[0]) setForm((f) => ({ ...f, hotelId: String(hList[0].id) }))
     } finally {
