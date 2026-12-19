@@ -23,7 +23,11 @@ import {
   Wallet,
   Tags,
   UtensilsCrossed,
+  Building2,
+  Cpu,
 } from 'lucide-react'
+import { getInspectedHotelId, setInspectedHotelId } from '../services/apiClient'
+import platformService from '../services/platformService'
 
 const COLLAPSE_KEY = 'smartstay.sidebar.collapsed'
 
@@ -44,7 +48,46 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
   const location = useLocation()
   const { staff, logout } = useAuth()
 
-  const navSections = [
+  const isSuperAdmin = staff?.role === 'super_admin'
+  const [inspectedHotelId, setLocalInspectedHotelId] = useState(getInspectedHotelId)
+  const [platformHotels, setPlatformHotels] = useState([])
+
+  useEffect(() => {
+    const sync = () => setLocalInspectedHotelId(getInspectedHotelId())
+    window.addEventListener('smartstay:hotel-change', sync)
+    return () => window.removeEventListener('smartstay:hotel-change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    platformService
+      .listHotels({ limit: 100 })
+      .then((res) => setPlatformHotels(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => {})
+  }, [isSuperAdmin])
+
+  const platformSections = [
+    {
+      title: 'PLATFORM',
+      items: [
+        { id: 'platform', label: 'Hotels & Onboarding', icon: Building2, path: '/platform' },
+        { id: 'platform-admins', label: 'Hotel Admins', icon: ShieldCheck, path: '/platform/admins' },
+        { id: 'platform-hardware', label: 'Hardware & IoT', icon: Cpu, path: '/platform/hardware' },
+        { id: 'platform-audit', label: 'Platform Audit', icon: History, path: '/platform/audit' },
+      ],
+    },
+    {
+      title: 'BILLING & PLANS',
+      items: [
+        { id: 'platform-plans', label: 'Subscription Plans', icon: Tags, path: '/platform/plans' },
+        { id: 'platform-subscribers', label: 'Hotel Subscribers', icon: Users, path: '/platform/subscribers' },
+        { id: 'platform-transactions', label: 'Transactions', icon: Receipt, path: '/platform/transactions' },
+        { id: 'platform-gateways', label: 'Payment Gateways', icon: Wallet, path: '/platform/gateways' },
+      ],
+    },
+  ]
+
+  const hotelSections = [
     {
       title: 'OPERATIONS',
       items: [
@@ -90,6 +133,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       ],
     },
   ]
+
+  const navSections = isSuperAdmin
+    ? inspectedHotelId
+      ? [...platformSections, ...hotelSections]
+      : platformSections
+    : hotelSections
 
   // Check if a path is active
   const isPathActive = (item) => {
@@ -164,6 +213,31 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
             </button>
           )}
         </div>
+
+        {/* Super Admin Hotel Switcher */}
+        {isSuperAdmin && (
+          <div className="px-2 mb-4 shrink-0">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1">
+              Inspect Hotel
+            </label>
+            <select
+              value={inspectedHotelId || ''}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null
+                setInspectedHotelId(val)
+                navigate(val ? '/rooms' : '/platform')
+              }}
+              className="w-full px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white focus:outline-none"
+            >
+              <option value="" className="text-[#0B1F3A]">Platform Only</option>
+              {platformHotels.map((h) => (
+                <option key={h.id} value={h.id} className="text-[#0B1F3A]">
+                  {h.name} ({h.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Navigation Sections with Scroll */}
         <div className="sidebar-scroll overflow-y-auto -mr-1 pr-1 space-y-2 flex-1 min-h-0">

@@ -36,6 +36,10 @@ import InventoryManagementView from './components/InventoryManagementView'
 import ProcurementView from './components/ProcurementView'
 import FolioBillingView from './components/FolioBillingView'
 import RoomServiceView from './components/RoomServiceView'
+import PlatformView from './components/PlatformView'
+import { PlatformAdminsView, PlatformHardwareView, PlatformAuditView } from './components/PlatformSubViews'
+import { PlatformPlansView, PlatformSubscribersView, PlatformTransactionsView, PlatformGatewaysView } from './components/PlatformBillingViews'
+import { getInspectedHotelId } from './services/apiClient'
 import AiStaffCopilotModal from './components/AiStaffCopilotModal'
 import ReservationModal from './components/ReservationModal'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -48,7 +52,15 @@ import { onSocketEvent } from './services/socket'
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, loading } = useAuth()
+  const { isAuthenticated, loading, staff } = useAuth()
+  const isSuperAdmin = staff?.role === 'super_admin'
+  const [inspectedHotelId, setInspectedHotelState] = useState(getInspectedHotelId)
+
+  useEffect(() => {
+    const sync = () => setInspectedHotelState(getInspectedHotelId())
+    window.addEventListener('smartstay:hotel-change', sync)
+    return () => window.removeEventListener('smartstay:hotel-change', sync)
+  }, [])
 
   // Mobile navigation drawer state
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -73,7 +85,7 @@ export default function App() {
     }
   }, [location.pathname])
 
-  const savedRoute = localStorage.getItem('smartstay_last_route') || '/rooms'
+  const savedRoute = isSuperAdmin ? '/platform' : (localStorage.getItem('smartstay_last_route') || '/rooms')
 
   const showToast = (msg) => {
     setToastMessage(msg)
@@ -82,9 +94,9 @@ export default function App() {
     }, 3500)
   }
 
-  // Fetch real rooms board from backend
+  // Fetch real rooms board from backend (hotel staff, or super_admin inspecting a hotel)
   const fetchRooms = async ({ silent = false } = {}) => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || (isSuperAdmin && !inspectedHotelId)) return
     try {
       if (!silent) setLoadingRooms(true)
       const data = await roomsService.getRoomBoard()
@@ -107,10 +119,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && (!isSuperAdmin || inspectedHotelId)) {
       fetchRooms()
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, isSuperAdmin, inspectedHotelId])
 
   // Real-time room update listener
   useEffect(() => {
@@ -133,8 +145,8 @@ export default function App() {
   }, [isAuthenticated])
 
   // Toggle smart device on room card or detail view
-  const handleToggleDevice = (roomId, deviceKey) => {
-    const targetRoom = rooms.find((r) => r.id === roomId)
+  const handleToggleDevice = (roomId, deviceKey, desiredState, roomFallback) => {
+    const targetRoom = rooms.find((r) => r.id === roomId) || roomFallback
     const isLinked = Boolean(
       targetRoom?.hubDeviceId &&
       targetRoom.hubDeviceId !== 'null' &&
@@ -156,8 +168,8 @@ export default function App() {
     const currentDevices =
       targetRoom?.devices && typeof targetRoom.devices === 'object' && !Array.isArray(targetRoom.devices)
         ? targetRoom.devices
-        : { light: true, fridge: true, ac: true, tv: false }
-    const newState = !currentDevices[deviceKey]
+        : { light: false, fridge: false, ac: false, tv: false }
+    const newState = desiredState !== undefined ? Boolean(desiredState) : !currentDevices[deviceKey]
 
     // 1. Optimistic UI update
     setRooms((prev) =>
@@ -425,10 +437,20 @@ export default function App() {
                       {/* Device Topology & Hardware Adapters */}
                       <Route path="/devices" element={<DeviceTopologyView />} />
 
+                      {/* Platform Super Admin */}
+                      <Route path="/platform" element={<PlatformView />} />
+                      <Route path="/platform/admins" element={<PlatformAdminsView />} />
+                      <Route path="/platform/hardware" element={<PlatformHardwareView />} />
+                      <Route path="/platform/audit" element={<PlatformAuditView />} />
+                      <Route path="/platform/plans" element={<PlatformPlansView />} />
+                      <Route path="/platform/subscribers" element={<PlatformSubscribersView />} />
+                      <Route path="/platform/transactions" element={<PlatformTransactionsView />} />
+                      <Route path="/platform/gateways" element={<PlatformGatewaysView />} />
+
                       {/* Catch-all fallback */}
                       <Route
                         path="*"
-                        element={<Navigate to="/rooms" replace />}
+                        element={<Navigate to={isSuperAdmin ? '/platform' : '/rooms'} replace />}
                       />
                     </Routes>
                   </main>

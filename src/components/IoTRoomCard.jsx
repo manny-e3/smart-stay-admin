@@ -31,10 +31,10 @@ import { StatusChip, roomStatusOf, controllerState, roomLabel, shortDate } from 
 const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=600&auto=format&fit=crop&q=70'
 
 const RELAYS = [
-  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-50 text-amber-600 ring-amber-500/30' },
-  { key: 'ac', label: 'AC', icon: Snowflake, on: 'bg-sky-50 text-sky-600 ring-sky-500/30' },
-  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-600 ring-violet-500/30' },
-  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-600 ring-emerald-500/30' },
+  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-500 text-white ring-amber-600 shadow-sm' },
+  { key: 'ac', label: 'AC', icon: Snowflake, on: 'bg-sky-500 text-white ring-sky-600 shadow-sm' },
+  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-600 text-white ring-violet-700 shadow-sm' },
+  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-600 text-white ring-emerald-700 shadow-sm' },
 ]
 
 /** Air quality comes as a word ("Good") or a BME680 IAQ index (0–500, lower is better). */

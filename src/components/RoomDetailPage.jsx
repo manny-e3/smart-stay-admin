@@ -52,10 +52,10 @@ import { StatusChip, roomStatusOf, roomLabel } from './rooms/roomStatus'
 const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop&q=80'
 
 const RELAYS = [
-  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-50 text-amber-700 ring-amber-500/30', iconOn: 'text-amber-500' },
-  { key: 'ac', label: 'Air con', icon: Snowflake, on: 'bg-sky-50 text-sky-700 ring-sky-500/30', iconOn: 'text-sky-500' },
-  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-700 ring-violet-500/30', iconOn: 'text-violet-500' },
-  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-700 ring-emerald-500/30', iconOn: 'text-emerald-500' },
+  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-50 text-amber-900 ring-amber-400', iconOn: 'text-amber-600', trackOn: 'bg-amber-500', badgeOn: 'bg-amber-500 text-white' },
+  { key: 'ac', label: 'Air con', icon: Snowflake, on: 'bg-sky-50 text-sky-900 ring-sky-400', iconOn: 'text-sky-600', trackOn: 'bg-sky-500', badgeOn: 'bg-sky-500 text-white' },
+  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-900 ring-violet-400', iconOn: 'text-violet-600', trackOn: 'bg-violet-600', badgeOn: 'bg-violet-600 text-white' },
+  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-900 ring-emerald-400', iconOn: 'text-emerald-600', trackOn: 'bg-emerald-600', badgeOn: 'bg-emerald-600 text-white' },
 ]
 
 const DEVICE_TYPES = [
@@ -205,8 +205,9 @@ export default function RoomDetailPage({ onBack, onUpdateRoom, onToggleDevice })
       showToast(linked ? 'The room controller is offline' : 'No room controller linked')
       return
     }
-    setRelays((prev) => ({ ...prev, [key]: !prev[key] }))
-    onToggleDevice?.(room.id, key)
+    const nextState = !relays[key]
+    setRelays((prev) => ({ ...prev, [key]: nextState }))
+    onToggleDevice?.(room.id, key, nextState, room)
   }
 
   const toggleDnd = async () => {
@@ -704,7 +705,7 @@ function ControllerCard({ room, hubId, linked, online, relays, onToggleRelay, on
 
       {/* Switches are always shown; when the controller is offline or missing, tapping explains why */}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        {RELAYS.map(({ key, label, icon: Icon, on, iconOn }) => {
+        {RELAYS.map(({ key, label, icon: Icon, on, iconOn, trackOn, badgeOn }) => {
           const isOn = Boolean(relays[key])
           return (
             <button
@@ -721,9 +722,25 @@ function ControllerCard({ room, hubId, linked, online, relays, onToggleRelay, on
                     : 'bg-[#F8FAFC] ring-[#EEF2F6] text-[#94A3B8]'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isOn ? iconOn : online ? 'text-[#94A3B8]' : 'text-[#CBD5E1]'}`} />
-              <span className="text-sm font-semibold">{label}</span>
-              <span className={`ml-auto text-[11px] font-bold ${isOn ? '' : 'text-[#94A3B8]'}`}>{isOn ? 'ON' : 'OFF'}</span>
+              <Icon className={`w-5 h-5 shrink-0 ${isOn ? iconOn : online ? 'text-[#94A3B8]' : 'text-[#CBD5E1]'}`} />
+              <span className="text-sm font-semibold truncate">{label}</span>
+              <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${isOn ? badgeOn : 'bg-slate-100 text-[#64748B]'}`}>
+                  {isOn ? 'ON' : 'OFF'}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${
+                    isOn ? trackOn : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                      isOn ? 'translate-x-3.5' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </span>
             </button>
           )
         })}

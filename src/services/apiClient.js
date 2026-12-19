@@ -34,10 +34,22 @@ export function setTokens(accessToken, refreshToken) {
   if (refreshToken) localStorage.setItem('smartstay_refresh_token', refreshToken)
 }
 
+export function getInspectedHotelId() {
+  const v = localStorage.getItem('smartstay_inspected_hotel_id')
+  return v ? Number(v) : null
+}
+
+export function setInspectedHotelId(hotelId) {
+  if (hotelId) localStorage.setItem('smartstay_inspected_hotel_id', String(hotelId))
+  else localStorage.removeItem('smartstay_inspected_hotel_id')
+  window.dispatchEvent(new Event('smartstay:hotel-change'))
+}
+
 export function clearTokens() {
   localStorage.removeItem('smartstay_access_token')
   localStorage.removeItem('smartstay_refresh_token')
   localStorage.removeItem('smartstay_current_staff')
+  localStorage.removeItem('smartstay_inspected_hotel_id')
 }
 
 /**
@@ -106,6 +118,10 @@ export async function request(endpoint, options = {}) {
   const token = getAccessToken()
   if (!skipAuth && token && !reqHeaders['Authorization']) {
     reqHeaders['Authorization'] = `Bearer ${token}`
+  }
+  const inspectedHotelId = getInspectedHotelId()
+  if (!skipAuth && inspectedHotelId && !reqHeaders['X-Hotel-Id']) {
+    reqHeaders['X-Hotel-Id'] = String(inspectedHotelId)
   }
 
   const fetchOptions = {
