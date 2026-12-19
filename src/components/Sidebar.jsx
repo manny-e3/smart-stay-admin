@@ -132,6 +132,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'staff', label: 'Staff Accounts', icon: ShieldCheck, path: '/staff' },
         { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings' },
         { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates' },
+        { id: 'subscription', label: 'Subscription', icon: CreditCard, path: '/subscription' },
         { id: 'audit', label: 'Audit Trail', icon: History, path: '/audit' },
       ],
     },
@@ -253,18 +254,22 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         {/* Hotel Plan / Trial Badge */}
         {!isSuperAdmin && staff?.hotelPlan && (
           <div className="px-2 mb-3 shrink-0">
-            <div className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between ${
-              staff.hotelPlan.status === 'trialing'
-                ? 'bg-amber-400/15 text-amber-200 border border-amber-400/25'
-                : 'bg-white/10 text-[#CBD5E1]'
-            }`}>
+            <button
+              type="button"
+              onClick={() => handleNavClick('/subscription')}
+              className={`w-full px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between cursor-pointer ${
+                staff.hotelPlan.status === 'trialing'
+                  ? 'bg-amber-400/15 text-amber-200 border border-amber-400/25'
+                  : 'bg-white/10 text-[#CBD5E1]'
+              }`}
+            >
               <span>{staff.hotelPlan.name} Plan</span>
               {staff.hotelPlan.status === 'trialing' && staff.hotelPlan.periodEnd && (
                 <span>
                   {Math.max(0, Math.ceil((new Date(staff.hotelPlan.periodEnd) - Date.now()) / 86400000))}d trial
                 </span>
               )}
-            </div>
+            </button>
           </div>
         )}
 

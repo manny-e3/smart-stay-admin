@@ -39,6 +39,7 @@ import RoomServiceView from './components/RoomServiceView'
 import PlatformView from './components/PlatformView'
 import { PlatformAdminsView, PlatformHardwareView, PlatformAuditView } from './components/PlatformSubViews'
 import { PlatformPlansView, PlatformSubscribersView, PlatformTransactionsView, PlatformGatewaysView } from './components/PlatformBillingViews'
+import HotelSubscriptionView from './components/HotelSubscriptionView'
 import { getInspectedHotelId } from './services/apiClient'
 import AiStaffCopilotModal from './components/AiStaffCopilotModal'
 import ReservationModal from './components/ReservationModal'
@@ -117,6 +118,9 @@ export default function App() {
       }
     } catch (err) {
       console.warn('Backend room board fetch error:', err.message)
+      if (err.code === 'SUBSCRIPTION_INACTIVE') {
+        navigate('/subscription', { replace: true })
+      }
     } finally {
       setLoadingRooms(false)
     }
@@ -434,6 +438,7 @@ export default function App() {
                       <Route path="/payments" element={<PaymentsView />} />
                       <Route path="/payment-settings" element={<PaymentSettingsView />} />
                       <Route path="/room-rates" element={<RoomRatesView />} />
+                      <Route path="/subscription" element={<HotelSubscriptionView />} />
 
                       {/* System Audit & Activity Log */}
                       <Route path="/audit" element={<AuditLogView />} />

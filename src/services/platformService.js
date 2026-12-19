@@ -49,6 +49,15 @@ export const platformService = {
   updateGateway(provider, payload) {
     return api.put(`/platform/payment-gateways/${provider}`, payload)
   },
+  getMySubscription() {
+    return api.get('/admin/subscription')
+  },
+  startSubscriptionCheckout(payload) {
+    return api.post('/admin/subscription/checkout', payload)
+  },
+  verifySubscriptionPayment(reference) {
+    return api.post('/admin/subscription/verify', { reference })
+  },
 }
 
 export default platformService
