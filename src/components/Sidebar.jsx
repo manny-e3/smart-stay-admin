@@ -250,6 +250,24 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
           </div>
         )}
 
+        {/* Hotel Plan / Trial Badge */}
+        {!isSuperAdmin && staff?.hotelPlan && (
+          <div className="px-2 mb-3 shrink-0">
+            <div className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between ${
+              staff.hotelPlan.status === 'trialing'
+                ? 'bg-amber-400/15 text-amber-200 border border-amber-400/25'
+                : 'bg-white/10 text-[#CBD5E1]'
+            }`}>
+              <span>{staff.hotelPlan.name} Plan</span>
+              {staff.hotelPlan.status === 'trialing' && staff.hotelPlan.periodEnd && (
+                <span>
+                  {Math.max(0, Math.ceil((new Date(staff.hotelPlan.periodEnd) - Date.now()) / 86400000))}d trial
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Navigation Sections with Scroll */}
         <div className="sidebar-scroll overflow-y-auto -mr-1 pr-1 space-y-2 flex-1 min-h-0">
           {navSections.map((section) => {
