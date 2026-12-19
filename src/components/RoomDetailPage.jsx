@@ -58,6 +58,13 @@ const RELAYS = [
   { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-900 ring-emerald-400', iconOn: 'text-emerald-600', trackOn: 'bg-emerald-600', badgeOn: 'bg-emerald-600 text-white' },
 ]
 
+const PARLOR_RELAYS = [
+  { key: 'parlor_light', label: 'Light', icon: Lightbulb, on: 'bg-amber-50 text-amber-900 ring-amber-400', iconOn: 'text-amber-600', trackOn: 'bg-amber-500', badgeOn: 'bg-amber-500 text-white' },
+  { key: 'parlor_ac', label: 'Air con', icon: Snowflake, on: 'bg-sky-50 text-sky-900 ring-sky-400', iconOn: 'text-sky-600', trackOn: 'bg-sky-500', badgeOn: 'bg-sky-500 text-white' },
+  { key: 'parlor_tv', label: 'TV', icon: Tv, on: 'bg-violet-50 text-violet-900 ring-violet-400', iconOn: 'text-violet-600', trackOn: 'bg-violet-600', badgeOn: 'bg-violet-600 text-white' },
+  { key: 'parlor_fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-50 text-emerald-900 ring-emerald-400', iconOn: 'text-emerald-600', trackOn: 'bg-emerald-600', badgeOn: 'bg-emerald-600 text-white' },
+]
+
 const DEVICE_TYPES = [
   ['lock', 'Door lock'],
   ['thermostat', 'Air con / thermostat'],
@@ -84,6 +91,10 @@ function relaysFromDetail(data) {
   const ac = byExt('ac') || list.find((d) => d.type === 'thermostat')
   const tv = byExt('tv') || list.find((d) => d.type === 'tv')
   const fridge = byExt('fridge') || list.find((d) => d.externalId?.includes('fridge') || d.name?.toLowerCase().includes('fridge'))
+  const parlorLight = byExt('parlor_light')
+  const parlorAc = byExt('parlor_ac')
+  const parlorTv = byExt('parlor_tv')
+  const parlorFridge = byExt('parlor_fridge')
   const st = (d, ...keys) => {
     const s = parseState(d?.state)
     for (const k of keys) if (s[k] != null) return Boolean(s[k])
@@ -94,6 +105,10 @@ function relaysFromDetail(data) {
     ac: online && st(ac, 'power', 'on'),
     tv: online && st(tv, 'power', 'on'),
     fridge: online && st(fridge, 'on'),
+    parlor_light: online && st(parlorLight, 'on'),
+    parlor_ac: online && st(parlorAc, 'power', 'on'),
+    parlor_tv: online && st(parlorTv, 'power', 'on'),
+    parlor_fridge: online && st(parlorFridge, 'on'),
   }
 }
 
@@ -106,7 +121,16 @@ export default function RoomDetailPage({ onBack, onUpdateRoom, onToggleDevice })
   const [room, setRoom] = useState(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
-  const [relays, setRelays] = useState({ light: false, ac: false, tv: false, fridge: false })
+  const [relays, setRelays] = useState({
+    light: false,
+    ac: false,
+    tv: false,
+    fridge: false,
+    parlor_light: false,
+    parlor_ac: false,
+    parlor_tv: false,
+    parlor_fridge: false,
+  })
   const [toast, setToast] = useState(null)
   const [photoIndex, setPhotoIndex] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -703,48 +727,56 @@ function ControllerCard({ room, hubId, linked, online, relays, onToggleRelay, on
         </>
       )}
 
-      {/* Switches are always shown; when the controller is offline or missing, tapping explains why */}
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        {RELAYS.map(({ key, label, icon: Icon, on, iconOn, trackOn, badgeOn }) => {
-          const isOn = Boolean(relays[key])
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onToggleRelay(key)}
-              aria-pressed={isOn}
-              title={!linked ? 'No room controller linked' : !online ? 'Room controller offline' : undefined}
-              className={`h-14 px-3 rounded-xl ring-1 ring-inset flex items-center gap-2.5 transition cursor-pointer active:scale-[0.98] ${
-                isOn
-                  ? on
-                  : online
-                    ? 'bg-white ring-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
-                    : 'bg-[#F8FAFC] ring-[#EEF2F6] text-[#94A3B8]'
-              }`}
-            >
-              <Icon className={`w-5 h-5 shrink-0 ${isOn ? iconOn : online ? 'text-[#94A3B8]' : 'text-[#CBD5E1]'}`} />
-              <span className="text-sm font-semibold truncate">{label}</span>
-              <span className="ml-auto flex items-center gap-1.5 shrink-0">
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${isOn ? badgeOn : 'bg-slate-100 text-[#64748B]'}`}>
-                  {isOn ? 'ON' : 'OFF'}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${
-                    isOn ? trackOn : 'bg-slate-300'
+      {/* Switches are always shown; grouped into Room & Parlor */}
+      {[
+        { title: 'Room', items: RELAYS },
+        { title: 'Parlor', items: PARLOR_RELAYS },
+      ].map(({ title, items }) => (
+        <div key={title} className="mt-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">{title}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {items.map(({ key, label, icon: Icon, on, iconOn, trackOn, badgeOn }) => {
+              const isOn = Boolean(relays[key])
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onToggleRelay(key)}
+                  aria-pressed={isOn}
+                  title={!linked ? 'No room controller linked' : !online ? 'Room controller offline' : undefined}
+                  className={`h-14 px-3 rounded-xl ring-1 ring-inset flex items-center gap-2.5 transition cursor-pointer active:scale-[0.98] ${
+                    isOn
+                      ? on
+                      : online
+                        ? 'bg-white ring-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+                        : 'bg-[#F8FAFC] ring-[#EEF2F6] text-[#94A3B8]'
                   }`}
                 >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform ${
-                      isOn ? 'translate-x-3.5' : 'translate-x-0'
-                    }`}
-                  />
-                </span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
+                  <Icon className={`w-5 h-5 shrink-0 ${isOn ? iconOn : online ? 'text-[#94A3B8]' : 'text-[#CBD5E1]'}`} />
+                  <span className="text-sm font-semibold truncate">{label}</span>
+                  <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${isOn ? badgeOn : 'bg-slate-100 text-[#64748B]'}`}>
+                      {isOn ? 'ON' : 'OFF'}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${
+                        isOn ? trackOn : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                          isOn ? 'translate-x-3.5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
 
       {online && readings.length > 0 && (
         <dl className="mt-4 divide-y divide-[#F1F5F9] text-sm">
