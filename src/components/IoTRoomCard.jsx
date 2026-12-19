@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  Lightbulb,
-  Refrigerator,
-  Snowflake,
-  Tv,
   MoreHorizontal,
   AlertTriangle,
   BellRing,
@@ -29,13 +25,6 @@ import { formatMoney } from '../utils/money'
 import { StatusChip, roomStatusOf, controllerState, roomLabel, shortDate } from './rooms/roomStatus'
 
 const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=600&auto=format&fit=crop&q=70'
-
-const RELAYS = [
-  { key: 'light', label: 'Light', icon: Lightbulb, on: 'bg-amber-500 text-white ring-amber-600 shadow-sm' },
-  { key: 'ac', label: 'AC', icon: Snowflake, on: 'bg-sky-500 text-white ring-sky-600 shadow-sm' },
-  { key: 'tv', label: 'TV', icon: Tv, on: 'bg-violet-600 text-white ring-violet-700 shadow-sm' },
-  { key: 'fridge', label: 'Fridge', icon: Refrigerator, on: 'bg-emerald-600 text-white ring-emerald-700 shadow-sm' },
-]
 
 /** Air quality comes as a word ("Good") or a BME680 IAQ index (0–500, lower is better). */
 function airQuality(iaq) {
@@ -65,7 +54,7 @@ function parseImages(images) {
   return []
 }
 
-export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevice, onEditRoom, onDeleteRoom }) {
+export default function IoTRoomCard({ room, currency, onOpenDetail, onEditRoom, onDeleteRoom }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -80,7 +69,6 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
 
   const status = roomStatusOf(room)
   const { linked, online } = controllerState(room)
-  const devices = online && room.devices && !Array.isArray(room.devices) ? room.devices : {}
 
   const photo = resolvePhotoUrl(room.imageUrl || parseImages(room.images)[0] || room.image || FALLBACK_PHOTO)
   const typeName = room.roomType?.name || room.tier || 'Room'
@@ -123,40 +111,6 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
       label: live(room.energy24h) != null ? `${room.energy24h} kWh` : 'Power',
     },
   ]
-
-  // Switches are always shown; when the controller is offline or missing, clicking explains why
-  const switches = (className) => (
-    <div className={`items-center gap-1 shrink-0 ${className}`} onClick={stop}>
-      {RELAYS.map(({ key, label, icon: Icon, on }) => {
-        const isOn = Boolean(devices[key])
-        return (
-          <button
-            key={key}
-            type="button"
-            onClick={() => onToggleDevice?.(room.id, key)}
-            title={
-              !linked
-                ? `${label}: no room controller linked`
-                : !online
-                  ? `${label}: room controller offline`
-                  : `${label}: ${isOn ? 'on' : 'off'} — click to turn ${isOn ? 'off' : 'on'}`
-            }
-            aria-pressed={isOn}
-            aria-label={`${label} ${isOn ? 'on' : 'off'}`}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center ring-1 ring-inset transition cursor-pointer active:scale-95 ${
-              isOn
-                ? on
-                : online
-                  ? 'bg-white text-[#94A3B8] ring-[#E2E8F0] hover:text-[#475569]'
-                  : 'bg-[#F8FAFC] text-[#CBD5E1] ring-[#EEF2F6]'
-            }`}
-          >
-            <Icon className="w-4 h-4" />
-          </button>
-        )
-      })}
-    </div>
-  )
 
   return (
     <article
@@ -240,8 +194,6 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
               {floorName ? ` · ${floorName}` : ''}
             </p>
           </div>
-          {/* On phones the switches sit up here, next to the room name */}
-          {switches('flex sm:hidden self-center')}
           {price != null && Number(price) > 0 && (
             <div className="text-right shrink-0">
               <div className="text-sm font-bold text-[#0B1F3A]">{formatMoney(price, currency)}</div>
@@ -298,8 +250,8 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
           ))}
         </div>
 
-        {/* Room controller status. On phones the switches are in the title row */}
-        <div className="flex pt-1 items-center justify-between gap-2 sm:min-h-[36px]">
+        {/* Room controller status; all Room & Parlor controls live inside the room detail view */}
+        <div className="flex pt-1 items-center justify-between gap-2 min-h-[28px]">
           {online ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -320,7 +272,6 @@ export default function IoTRoomCard({ room, currency, onOpenDetail, onToggleDevi
               )}
             </span>
           )}
-          {switches('hidden sm:flex')}
         </div>
       </div>
     </article>
