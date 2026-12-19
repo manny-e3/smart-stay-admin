@@ -80,7 +80,7 @@ export function PlatformHardwareView() {
     <div className="space-y-6">
       <div>
         <h1 className="font-headline font-bold text-2xl text-[#0B1F3A]">Hardware & IoT Fleet</h1>
-        <p className="text-sm text-[#64748B]">ESP32 room hubs, smart dustbins, and sensors across all properties.</p>
+        <p className="text-sm text-[#64748B]">Mini Smart room hubs, smart dustbins, and sensors across all properties.</p>
       </div>
       <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden">
         {loading ? (
