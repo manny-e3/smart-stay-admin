@@ -14,8 +14,12 @@ import {
   Trash2,
   Shield,
   Star,
+  Palette,
+  Upload,
 } from 'lucide-react'
 import settingsService from '../services/settingsService'
+import { api } from '../services/apiClient'
+import { resolvePhotoUrl } from '../utils/photoUrl'
 
 export default function HotelSettingsView() {
   const [loading, setLoading] = useState(true)
@@ -24,6 +28,10 @@ export default function HotelSettingsView() {
 
   // Settings state
   const [hotelName, setHotelName] = useState('SmartStay Hotel')
+  const [hotelLogoUrl, setHotelLogoUrl] = useState('')
+  const [primaryColor, setPrimaryColor] = useState('#0B1F3A')
+  const [accentColor, setAccentColor] = useState('#FED255')
+  const [uploadingLogo, setUploadingLogo] = useState(false)
   const [acMinTemp, setAcMinTemp] = useState(18)
   const [acMaxTemp, setAcMaxTemp] = useState(28)
   const [ecoEnabled, setEcoEnabled] = useState(true)
@@ -47,6 +55,9 @@ export default function HotelSettingsView() {
       const data = await settingsService.getSettings()
       if (data) {
         if (data.hotel_name) setHotelName(data.hotel_name)
+        setHotelLogoUrl(data.hotel_logo_url || '')
+        if (data.primary_color) setPrimaryColor(data.primary_color)
+        if (data.accent_color) setAccentColor(data.accent_color)
         if (data.ac_min_temp !== undefined) setAcMinTemp(data.ac_min_temp)
         if (data.ac_max_temp !== undefined) setAcMaxTemp(data.ac_max_temp)
         if (data.eco_enabled !== undefined) setEcoEnabled(Boolean(data.eco_enabled))
@@ -68,6 +79,26 @@ export default function HotelSettingsView() {
     fetchSettings()
   }, [])
 
+  const handleLogoFile = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingLogo(true)
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      const res = await api.post('/admin/rooms/upload', { dataUrl })
+      if (res?.url) setHotelLogoUrl(res.url)
+    } catch (err) {
+      alert(err.message || 'Could not upload logo')
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
   // Save settings
   const handleSaveSettings = async (e) => {
     e.preventDefault()
@@ -75,6 +106,9 @@ export default function HotelSettingsView() {
       setSaving(true)
       const payload = {
         hotel_name: hotelName.trim(),
+        hotel_logo_url: hotelLogoUrl.trim() || null,
+        primary_color: primaryColor,
+        accent_color: accentColor,
         ac_min_temp: Number(acMinTemp),
         ac_max_temp: Number(acMaxTemp),
         eco_enabled: Boolean(ecoEnabled),
@@ -85,8 +119,9 @@ export default function HotelSettingsView() {
         low_rating_threshold: Number(lowRatingThreshold),
         alert_email_recipients: alertEmailRecipients,
       }
-      await settingsService.updateSettings(payload)
-      showToast('Hotel operational parameters updated successfully.')
+      const updated = await settingsService.updateSettings(payload)
+      window.dispatchEvent(new CustomEvent('smartstay:branding-change', { detail: updated }))
+      showToast('Hotel settings & branding updated successfully.')
     } catch (err) {
       alert(err.message || 'Failed to update settings')
     } finally {
@@ -194,6 +229,96 @@ export default function HotelSettingsView() {
                 />
                 <span className="text-[11px] text-[#64748B] mt-1 block">
                   Simultaneous mobile app devices permitted to unlock each suite.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 1b: Custom Logo & Brand Colors */}
+          <div className="hotel-card p-6 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
+              <Palette className="w-4 h-4 text-[#0B1F3A]" />
+              <h3 className="font-headline font-bold text-sm text-[#0B1F3A]">
+                Custom Logo & Brand Colors
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <div className="md:col-span-1 space-y-2">
+                <label className="block text-xs font-bold text-[#0B1F3A]">Hotel Logo</label>
+                <div
+                  className="rounded-xl p-3 flex items-center justify-center h-20 border border-[#E2E8F0]"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  {hotelLogoUrl ? (
+                    <img src={resolvePhotoUrl(hotelLogoUrl)} alt={hotelName} className="max-h-14 max-w-full object-contain bg-white rounded-lg px-2 py-1" />
+                  ) : (
+                    <span className="text-xs font-semibold text-white/80">Default SmartStay Logo</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                    <input type="file" accept="image/*" onChange={handleLogoFile} className="hidden" />
+                  </label>
+                  {hotelLogoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setHotelLogoUrl('')}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs font-semibold text-[#64748B] cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#0B1F3A] mb-1.5">
+                  Sidebar / Primary Color
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={primaryColor}
+                    onChange={(e) => setPrimaryColor(e.target.value)}
+                    className="w-10 h-9 rounded-lg border border-[#E2E8F0] cursor-pointer p-0.5"
+                  />
+                  <input
+                    type="text"
+                    value={primaryColor}
+                    onChange={(e) => setPrimaryColor(e.target.value)}
+                    pattern="^#[0-9a-fA-F]{6}$"
+                    className="hotel-input text-xs h-9 font-mono"
+                  />
+                </div>
+                <span className="text-[11px] text-[#64748B] mt-1 block">
+                  Sidebar background & primary theme color
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#0B1F3A] mb-1.5">
+                  Accent / Highlight Color
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={accentColor}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="w-10 h-9 rounded-lg border border-[#E2E8F0] cursor-pointer p-0.5"
+                  />
+                  <input
+                    type="text"
+                    value={accentColor}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    pattern="^#[0-9a-fA-F]{6}$"
+                    className="hotel-input text-xs h-9 font-mono"
+                  />
+                </div>
+                <span className="text-[11px] text-[#64748B] mt-1 block">
+                  Active menu indicator & accent highlights
                 </span>
               </div>
             </div>

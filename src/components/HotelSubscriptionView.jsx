@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { CreditCard, CheckCircle2, AlertTriangle, Loader2, Sparkles } from 'lucide-react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { CreditCard, CheckCircle2, AlertTriangle, Loader2, Sparkles, ArrowRight } from 'lucide-react'
 import platformService from '../services/platformService'
 
 export default function HotelSubscriptionView() {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -110,6 +111,27 @@ export default function HotelSubscriptionView() {
         </div>
       )}
 
+      {sub?.status === 'active' && !sub?.isExpired && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-emerald-900">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <div className="font-bold">{sub.name} Plan is Active</div>
+              <div className="text-xs text-emerald-700 mt-0.5">
+                {sub.periodEnd ? `Next renewal: ${new Date(sub.periodEnd).toLocaleDateString()}` : 'All plan features are unlocked.'}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/rooms')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer shrink-0"
+          >
+            Go to Rooms Board <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">{error}</div>}
       {success && (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
@@ -174,32 +196,35 @@ export default function HotelSubscriptionView() {
         })}
       </div>
 
-      {/* Checkout Buttons */}
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
-          <Sparkles className="w-4 h-4 text-[#C9A227]" /> Pay & Activate Subscription
-        </div>
-        {gateways.length === 0 ? (
-          <p className="text-xs text-[#64748B]">
-            No online payment gateway is enabled yet. Ask the Platform Super Admin to enable Paystack or Flutterwave in Platform Payment Gateways, or record a manual payment.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            {gateways.map((g) => (
-              <button
-                key={g.provider}
-                type="button"
-                disabled={Boolean(paying)}
-                onClick={() => handlePay(g.provider)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-sm font-semibold hover:bg-[#132f57] disabled:opacity-60 cursor-pointer"
-              >
-                <CreditCard className="w-4 h-4" />
-                {paying === g.provider ? 'Redirecting...' : `Pay with ${g.label}`}
-              </button>
-            ))}
+      {/* Checkout Buttons (shown when expired, trialing, or switching to a different plan) */}
+      {(sub?.isExpired || sub?.status !== 'active' || selectedPlanId !== sub?.planId) && (
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
+            <Sparkles className="w-4 h-4 text-[#C9A227]" />
+            {sub?.status === 'active' && !sub?.isExpired ? 'Upgrade / Switch Plan' : 'Pay & Activate Subscription'}
           </div>
-        )}
-      </div>
+          {gateways.length === 0 ? (
+            <p className="text-xs text-[#64748B]">
+              No online payment gateway is enabled yet. Ask the Platform Super Admin to enable Paystack or Flutterwave in Platform Payment Gateways, or record a manual payment.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {gateways.map((g) => (
+                <button
+                  key={g.provider}
+                  type="button"
+                  disabled={Boolean(paying)}
+                  onClick={() => handlePay(g.provider)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-sm font-semibold hover:bg-[#132f57] disabled:opacity-60 cursor-pointer"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  {paying === g.provider ? 'Redirecting...' : `Pay with ${g.label}`}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -25,9 +25,12 @@ import {
   UtensilsCrossed,
   Building2,
   Cpu,
+  Settings,
 } from 'lucide-react'
 import { getInspectedHotelId, setInspectedHotelId } from '../services/apiClient'
 import platformService from '../services/platformService'
+import settingsService from '../services/settingsService'
+import { resolvePhotoUrl } from '../utils/photoUrl'
 
 const COLLAPSE_KEY = 'smartstay.sidebar.collapsed'
 
@@ -51,12 +54,37 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
   const isSuperAdmin = staff?.role === 'super_admin'
   const [inspectedHotelId, setLocalInspectedHotelId] = useState(getInspectedHotelId)
   const [platformHotels, setPlatformHotels] = useState([])
+  const [branding, setBranding] = useState({
+    hotelName: 'SmartStay',
+    logoUrl: null,
+    primaryColor: '#0B1F3A',
+    accentColor: '#FED255',
+  })
 
   useEffect(() => {
     const sync = () => setLocalInspectedHotelId(getInspectedHotelId())
     window.addEventListener('smartstay:hotel-change', sync)
     return () => window.removeEventListener('smartstay:hotel-change', sync)
   }, [])
+
+  useEffect(() => {
+    const applySettings = (s) => {
+      if (!s) return
+      setBranding({
+        hotelName: s.hotel_name || 'SmartStay',
+        logoUrl: s.hotel_logo_url || null,
+        primaryColor: s.primary_color || '#0B1F3A',
+        accentColor: s.accent_color || '#FED255',
+      })
+    }
+    const onBrand = (e) => applySettings(e.detail)
+    window.addEventListener('smartstay:branding-change', onBrand)
+
+    if (!isSuperAdmin || inspectedHotelId) {
+      settingsService.getSettings().then(applySettings).catch(() => {})
+    }
+    return () => window.removeEventListener('smartstay:branding-change', onBrand)
+  }, [isSuperAdmin, inspectedHotelId])
 
   useEffect(() => {
     if (!isSuperAdmin) return
@@ -133,6 +161,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
         { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings' },
         { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates' },
         { id: 'subscription', label: 'Subscription', icon: CreditCard, path: '/subscription' },
+        { id: 'settings', label: 'Hotel Settings', icon: Settings, path: '/settings' },
         { id: 'audit', label: 'Audit Trail', icon: History, path: '/audit' },
       ],
     },
@@ -199,18 +228,25 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0B1F3A] text-white justify-between py-5 px-3 select-none">
+    <div
+      className="flex flex-col h-full text-white justify-between py-5 px-3 select-none transition-colors"
+      style={{ backgroundColor: isSuperAdmin && !inspectedHotelId ? '#0B1F3A' : branding.primaryColor }}
+    >
       <div className="flex flex-col min-h-0 flex-1">
         {/* Brand Logo & Name */}
         <div className="flex items-center justify-between px-2 mb-5 shrink-0">
           <div
-            onClick={() => handleNavClick('/dashboard')}
+            onClick={() => handleNavClick(isSuperAdmin && !inspectedHotelId ? '/platform' : '/dashboard')}
             className="cursor-pointer group"
             role="link"
-            aria-label="SmartStay dashboard"
+            aria-label={branding.hotelName}
           >
             <div className="bg-white rounded-xl px-3 py-1.5 shadow-xs group-hover:scale-[1.02] transition-transform">
-              <img src={logo} alt="SmartStay" className="h-8 w-auto" />
+              <img
+                src={(!isSuperAdmin || inspectedHotelId) && branding.logoUrl ? resolvePhotoUrl(branding.logoUrl) : logo}
+                alt={branding.hotelName}
+                className="h-8 w-auto max-w-[150px] object-contain"
+              />
             </div>
           </div>
 
@@ -329,12 +365,14 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
                       }`}
                     >
                       {active && (
-                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[#FED255]" />
+                        <span
+                          className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full"
+                          style={{ backgroundColor: isSuperAdmin && !inspectedHotelId ? '#FED255' : branding.accentColor }}
+                        />
                       )}
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          active ? 'text-[#FED255]' : 'text-[#6F84A8]'
-                        }`}
+                        className="w-4 h-4 shrink-0"
+                        style={active ? { color: isSuperAdmin && !inspectedHotelId ? '#FED255' : branding.accentColor } : { color: '#6F84A8' }}
                       />
                       <span className="truncate">{item.label}</span>
                     </button>

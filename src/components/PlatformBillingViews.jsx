@@ -602,6 +602,7 @@ export function PlatformGatewaysView() {
                   Secret Key {g.secretKeySet && <span className="text-[#64748B] font-normal">({g.secretKeyHint})</span>}
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={f.secretKey}
                     onChange={(e) => setForms({ ...forms, [g.provider]: { ...f, secretKey: e.target.value } })}
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-sm font-mono"
@@ -612,6 +613,7 @@ export function PlatformGatewaysView() {
                   Webhook Secret {g.webhookSecretSet && <span className="text-[#64748B] font-normal">({g.webhookSecretHint})</span>}
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={f.webhookSecret}
                     onChange={(e) => setForms({ ...forms, [g.provider]: { ...f, webhookSecret: e.target.value } })}
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-sm font-mono"
