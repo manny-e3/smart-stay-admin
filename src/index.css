@@ -331,26 +331,28 @@ body {
 }
 
 /* Form Controls */
-.hotel-input {
-  height: 44px;
-  background-color: #ffffff;
-  border-radius: 8px;
-  border: 1px solid #d1d5db;
-  padding: 0 14px;
-  font-size: 14px;
-  color: var(--color-navy);
-  outline: none;
-  transition: all 0.15s ease;
-  width: 100%;
-}
+@layer components {
+  .hotel-input {
+    height: 44px;
+    background-color: #ffffff;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    padding: 0 14px;
+    font-size: 14px;
+    color: var(--color-navy);
+    outline: none;
+    transition: all 0.15s ease;
+    width: 100%;
+  }
 
-.hotel-input::placeholder {
-  color: #94a3b8;
-}
+  .hotel-input::placeholder {
+    color: #94a3b8;
+  }
 
-.hotel-input:focus {
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 3px rgba(11, 31, 58, 0.08);
+  .hotel-input:focus {
+    border-color: var(--color-navy);
+    box-shadow: 0 0 0 3px rgba(11, 31, 58, 0.08);
+  }
 }
 
 /* Hotel Card Container */

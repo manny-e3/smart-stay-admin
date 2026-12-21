@@ -14,16 +14,21 @@ export function initSocket() {
     return null
   }
 
-  if (socket && socket.connected) {
+  if (socket) {
+    if (!socket.connected && !socket.active) {
+      socket.auth = { token }
+      socket.connect()
+    }
     return socket
   }
 
   socket = io(API_BASE_URL, {
     auth: { token },
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     reconnection: true,
     reconnectionAttempts: 10,
     reconnectionDelay: 2000,
+    reconnectionDelayMax: 10000,
   })
 
   socket.on('connect', () => {

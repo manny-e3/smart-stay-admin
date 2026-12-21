@@ -42,6 +42,7 @@ export default defineConfig({
       },
       '/socket.io': {
         target: 'https://smart-stay-api.onrender.com',
+        changeOrigin: true,
         ws: true,
       },
     },

@@ -164,13 +164,13 @@ export default function Header({
 
       {/* Center: Global Search Bar */}
       <div className="hidden lg:flex items-center relative w-72 xl:w-88">
-        <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
           placeholder="Search guest, suite, device ID (⌘K)..."
-          className="hotel-input h-9 pl-9 pr-3 text-xs bg-[#F9F9F7] focus:bg-white"
+          className="hotel-input h-9 pl-10 pr-8 text-xs bg-[#F9F9F7] focus:bg-white"
         />
         {searchValue && (
           <button
