@@ -121,7 +121,7 @@ function niceCeil(v) {
 }
 
 export default function EnergyAnalyticsView() {
-  const [timeframe, setTimeframe] = useState('Week')
+  const [timeframe, setTimeframe] = useState('Day')
   const [groupBy, setGroupBy] = useState('room')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
@@ -197,7 +197,7 @@ export default function EnergyAnalyticsView() {
   const change = previousKwh > 0 ? ((totalKwh - previousKwh) / previousKwh) * 100 : null
   const roomsReporting = Number(energyData?.roomsReporting || 0)
   const avgPerRoom = roomsReporting > 0 ? totalKwh / roomsReporting : null
-  const meters = energyData?.meters || { total: 0, online: 0, liveKw: 0 }
+  const meters = energyData?.meters || { total: 0, online: 0, liveKw: 0, liveVoltage: null }
   const hasData = totalKwh > 0 || (energyData?.series || []).length > 0
 
   const buckets = useMemo(
@@ -256,7 +256,7 @@ export default function EnergyAnalyticsView() {
       )}
 
       {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="hotel-card p-5 border-l-4 border-l-[#C9A227]">
           <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block mb-1">Total consumption</span>
           <div className="flex items-baseline gap-2">
@@ -291,6 +291,23 @@ export default function EnergyAnalyticsView() {
           </div>
           <span className="text-[11px] text-[#64748B] block mt-1">
             {meters.online > 0 ? 'Power being drawn right now' : 'No meter is reporting right now'}
+          </span>
+        </div>
+
+        <div className="hotel-card p-5 border-l-4 border-l-amber-500">
+          <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block mb-1 flex items-center gap-1">
+            <Zap className="w-3 h-3 text-amber-500" /> Voltage
+          </span>
+          <div className="flex items-baseline gap-2">
+            <span className="font-headline font-bold text-3xl text-amber-600">
+              {meters.online > 0 && meters.liveVoltage != null ? fmt(Number(meters.liveVoltage), 1) : '—'}
+            </span>
+            <span className="text-xs font-semibold text-[#64748B]">V</span>
+          </div>
+          <span className="text-[11px] text-[#64748B] block mt-1">
+            {meters.online > 0 && meters.liveVoltage != null
+              ? meters.online > 1 ? 'Average mains voltage' : 'Live mains voltage'
+              : 'No voltage reading right now'}
           </span>
         </div>
 

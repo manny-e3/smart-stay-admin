@@ -54,6 +54,7 @@ export function initSocket() {
   const domainEvents = [
     'board:room',
     'board:refresh',
+    'stay:updated',
     'dustbin:updated',
     'request:created',
     'request:updated',

@@ -27,6 +27,7 @@ import {
 import frontDeskService from '../services/frontDeskService'
 import staysService from '../services/staysService'
 import roomsService from '../services/roomsService'
+import { onSocketEvent } from '../services/socket'
 import GuestDossierModal from './GuestDossierModal'
 import ReservationModal from './ReservationModal'
 import { MoveRoomModal, ExtendStayModal, AccessCodeModal, EditReservationModal, AdminQrScannerModal } from './StayActionModals'
@@ -122,6 +123,21 @@ export default function FrontDeskView() {
   useEffect(() => {
     loadStays()
   }, [loadStays])
+
+  // Live sync when guests book from mobile or staff update a stay
+  useEffect(() => {
+    const offStay = onSocketEvent('stay:updated', () => {
+      loadManifest()
+      loadStays()
+    })
+    const offBoard = onSocketEvent('board:refresh', () => {
+      loadManifest()
+    })
+    return () => {
+      offStay()
+      offBoard()
+    }
+  }, [loadManifest, loadStays])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300)

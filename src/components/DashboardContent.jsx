@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext'
 import roomsService from '../services/roomsService'
 import alertsService from '../services/alertsService'
 import requestsService from '../services/requestsService'
+import { onSocketEvent } from '../services/socket'
 
 export default function DashboardContent({ onOpenQuickAction, onNavigateToRooms }) {
   const navigate = useNavigate()
@@ -62,6 +63,15 @@ export default function DashboardContent({ onOpenQuickAction, onNavigateToRooms 
 
   useEffect(() => {
     fetchDashboardData()
+    const offs = [
+      onSocketEvent('stay:updated', fetchDashboardData),
+      onSocketEvent('board:refresh', fetchDashboardData),
+      onSocketEvent('request:created', fetchDashboardData),
+      onSocketEvent('request:updated', fetchDashboardData),
+      onSocketEvent('alert:created', fetchDashboardData),
+      onSocketEvent('alert:updated', fetchDashboardData),
+    ]
+    return () => offs.forEach((off) => off())
   }, [])
 
   // Resolve alert action
