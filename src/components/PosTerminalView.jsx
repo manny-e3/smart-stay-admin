@@ -203,7 +203,7 @@ export default function PosTerminalView() {
           amount: created.totalAmount,
         })
         showToast(
-          `Payment for Order #${created.orderNumber} processed ($${created.totalAmount.toFixed(2)})`
+          `Payment for Order #${created.orderNumber} processed (₦${created.totalAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })})`
         )
       }
 
@@ -379,7 +379,7 @@ export default function PosTerminalView() {
                         {item.category_name || 'Outlet Item'}
                       </span>
                       <span className="font-headline font-bold text-sm text-[#0B1F3A]">
-                        ${Number(item.price).toFixed(2)}
+                        ₦{Number(item.price).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
 
@@ -501,7 +501,7 @@ export default function PosTerminalView() {
                       {item.name}
                     </span>
                     <span className="text-[11px] text-[#64748B]">
-                      ${item.unitPrice.toFixed(2)} x {item.quantity}
+                      ₦{item.unitPrice.toLocaleString('en-NG', { minimumFractionDigits: 2 })} x {item.quantity}
                     </span>
                   </div>
 
@@ -522,7 +522,7 @@ export default function PosTerminalView() {
                       <Plus className="w-3 h-3" />
                     </button>
                     <span className="font-bold text-[#0B1F3A] w-14 text-right">
-                      ${(item.unitPrice * item.quantity).toFixed(2)}
+                      ₦{(item.unitPrice * item.quantity).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                 </div>
@@ -535,15 +535,15 @@ export default function PosTerminalView() {
             <div className="pt-3 border-t border-[#F1F5F9] space-y-1.5 text-xs">
               <div className="flex justify-between text-[#64748B]">
                 <span>Subtotal:</span>
-                <span className="font-semibold">${subtotal.toFixed(2)}</span>
+                <span className="font-semibold">₦{subtotal.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between text-[#64748B]">
                 <span>Taxes & Service (7.5%):</span>
-                <span className="font-semibold">${taxAmount.toFixed(2)}</span>
+                <span className="font-semibold">₦{taxAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between text-sm font-headline font-bold text-[#0B1F3A] pt-2 border-t border-[#F1F5F9]">
                 <span>Total Due:</span>
-                <span className="text-[#C9A227]">${totalAmount.toFixed(2)}</span>
+                <span className="text-[#C9A227]">₦{totalAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
               </div>
 
               {/* Checkout / Payment Trigger */}
@@ -569,7 +569,7 @@ export default function PosTerminalView() {
                   Select Payment Method
                 </h3>
                 <p className="text-xs text-[#64748B]">
-                  Total Balance: <strong className="text-[#0B1F3A]">${totalAmount.toFixed(2)}</strong>
+                  Total Balance: <strong className="text-[#0B1F3A]">₦{totalAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</strong>
                 </p>
               </div>
               <button
@@ -666,7 +666,7 @@ export default function PosTerminalView() {
                 {completedOrder.items?.map((it, idx) => (
                   <div key={idx} className="flex justify-between py-1 text-[11px]">
                     <span>{it.quantity}x {it.name}</span>
-                    <span>${(it.unitPrice * it.quantity).toFixed(2)}</span>
+                    <span>₦{(it.unitPrice * it.quantity).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
                   </div>
                 ))}
               </div>
@@ -676,7 +676,7 @@ export default function PosTerminalView() {
               </div>
               <div className="flex justify-between font-bold text-sm text-[#0B1F3A]">
                 <span>Total:</span>
-                <span>${completedOrder.totalAmount?.toFixed(2)}</span>
+                <span>₦{Number(completedOrder.totalAmount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
 
@@ -731,7 +731,7 @@ export default function PosTerminalView() {
               <div className="p-3 rounded-xl bg-[#F7F7F5] border border-[#E5E7EB]">
                 <span className="text-[10px] font-bold text-[#64748B] uppercase">Gross F&B Sales</span>
                 <div className="font-headline font-bold text-xl text-[#059669] mt-1">
-                  ${zReportData.totalSales.toFixed(2)}
+                  ₦{Number(zReportData.totalSales || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                 </div>
               </div>
             </div>
@@ -750,7 +750,7 @@ export default function PosTerminalView() {
                       {pb.payment_method.replace('_', ' ')}
                     </span>
                     <span className="font-bold text-[#C9A227]">
-                      ${Number(pb.total).toFixed(2)}
+                      ₦{Number(pb.total).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                 ))}

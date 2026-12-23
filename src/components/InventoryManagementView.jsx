@@ -58,7 +58,7 @@ const inputCls =
   'w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]'
 const labelCls = 'text-[11px] font-bold text-[#64748B] uppercase block mb-1'
 const money = (n) =>
-  `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  `₦${Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 function Modal({ title, subtitle, onClose, children, footer }) {
   return (
@@ -832,7 +832,7 @@ export default function InventoryManagementView() {
               <input type="number" min="0" className={inputCls} value={itemForm.minReorderLevel} onChange={setF('minReorderLevel')} />
             </div>
             <div>
-              <label className={labelCls}>Unit Cost ($)</label>
+              <label className={labelCls}>Unit Cost (₦)</label>
               <input type="number" min="0" step="0.01" className={inputCls} value={itemForm.unitCost} onChange={setF('unitCost')} />
             </div>
             <div>

@@ -1,14 +1,14 @@
-/** Formats an amount in the hotel's booking currency, e.g. ₦45,000. */
-export function formatMoney(amount, currency = 'NGN', { decimals = 0 } = {}) {
+/** Formats an amount in Nigerian Naira, e.g. ₦45,000. */
+export function formatMoney(amount, _currency = 'NGN', { decimals = 0 } = {}) {
   if (amount == null || Number.isNaN(Number(amount))) return '—'
   try {
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',
-      currency,
+      currency: 'NGN',
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     }).format(Number(amount))
   } catch {
-    return `${currency} ${Number(amount).toLocaleString()}`
+    return `₦${Number(amount).toLocaleString('en-NG')}`
   }
 }

@@ -88,7 +88,7 @@ export default function FolioBillingView() {
         description: chargeDescription,
         amount: Number(chargeAmount),
       })
-      showToast(`Charge of $${chargeAmount} posted to Folio ${activeFolio.folio_number}`)
+      showToast(`Charge of ₦${Number(chargeAmount).toLocaleString('en-NG')} posted to Folio ${activeFolio.folio_number}`)
       setChargeModalOpen(false)
       handleOpenFolio(activeFolio.id)
       loadData()
@@ -143,10 +143,10 @@ export default function FolioBillingView() {
             <div>
               <span className="text-[11px] font-bold text-[#64748B] uppercase">Today's Revenue</span>
               <div className="font-headline font-bold text-2xl text-[#0B1F3A] mt-1">
-                ${managerMetrics.totalRevenue?.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                ₦{managerMetrics.totalRevenue?.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
               </div>
               <span className="text-[10px] text-[#059669] font-bold">
-                Room: ${managerMetrics.roomRevenue} | F&B: ${managerMetrics.fnbRevenue}
+                Room: ₦{Number(managerMetrics.roomRevenue || 0).toLocaleString('en-NG')} | F&B: ₦{Number(managerMetrics.fnbRevenue || 0).toLocaleString('en-NG')}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-[#ECFDF5] text-[#059669]">
@@ -173,9 +173,9 @@ export default function FolioBillingView() {
             <div>
               <span className="text-[11px] font-bold text-[#64748B] uppercase">Average Daily Rate (ADR)</span>
               <div className="font-headline font-bold text-2xl text-[#0B1F3A] mt-1">
-                ${managerMetrics.adr?.toFixed(2)}
+                ₦{Number(managerMetrics.adr || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
               </div>
-              <span className="text-[10px] text-[#64748B]">RevPAR: ${managerMetrics.revpar?.toFixed(2)}</span>
+              <span className="text-[10px] text-[#64748B]">RevPAR: ₦{Number(managerMetrics.revpar || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
             </div>
             <div className="p-2.5 rounded-xl bg-[#FEF3C7] text-[#D97706]">
               <TrendingUp className="w-5 h-5" />
@@ -186,7 +186,7 @@ export default function FolioBillingView() {
             <div>
               <span className="text-[11px] font-bold text-[#64748B] uppercase">Taxes Collected (7.5%)</span>
               <div className="font-headline font-bold text-2xl text-[#0B1F3A] mt-1">
-                ${managerMetrics.taxesCollected?.toFixed(2)}
+                ₦{Number(managerMetrics.taxesCollected || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
               </div>
               <span className="text-[10px] text-[#64748B]">State Levy & Tourism Fund</span>
             </div>
@@ -281,7 +281,7 @@ export default function FolioBillingView() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-headline font-bold text-sm text-[#0B1F3A]">
-                        ${Number(f.balance).toFixed(2)}
+                        ₦{Number(f.balance).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button
@@ -371,10 +371,10 @@ export default function FolioBillingView() {
                         </td>
                         <td className="py-2.5 px-3">{c.description}</td>
                         <td className="py-2.5 px-3 text-right text-[#64748B]">
-                          ${Number(c.tax_amount).toFixed(2)}
+                          ₦{Number(c.tax_amount).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                         <td className="py-2.5 px-3 text-right font-bold text-[#0B1F3A]">
-                          ${(Number(c.amount) + Number(c.tax_amount)).toFixed(2)}
+                          ₦{(Number(c.amount) + Number(c.tax_amount)).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                       </tr>
                     ))}
@@ -401,7 +401,7 @@ export default function FolioBillingView() {
                           {p.payment_method.toUpperCase()} (ending {p.card_last_four || 'card'})
                         </span>
                       </div>
-                      <span className="font-bold">-${Number(p.amount).toFixed(2)}</span>
+                      <span className="font-bold">-₦{Number(p.amount).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}
                 </div>
@@ -413,7 +413,7 @@ export default function FolioBillingView() {
               <div>
                 <span className="text-xs text-[#64748B] block">Current Balance Outstanding:</span>
                 <div className="font-headline font-bold text-2xl text-[#0B1F3A]">
-                  ${Number(activeFolio.balance).toFixed(2)}
+                  ₦{Number(activeFolio.balance).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
 
@@ -480,7 +480,7 @@ export default function FolioBillingView() {
 
               <div>
                 <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">
-                  Amount ($ USD):
+                  Amount (₦ NGN):
                 </label>
                 <input
                   type="number"
@@ -523,7 +523,7 @@ export default function FolioBillingView() {
                 Settle Folio & Finalize Balance
               </h3>
               <p className="text-xs text-[#64748B]">
-                Amount to settle: <strong className="text-[#0B1F3A]">${Number(activeFolio.balance).toFixed(2)}</strong>
+                Amount to settle: <strong className="text-[#0B1F3A]">₦{Number(activeFolio.balance).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
               </p>
             </div>
 

@@ -283,7 +283,7 @@ export default function ProcurementView() {
                           : 'Pending Dispatch'}
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold text-sm text-[#0B1F3A]">
-                        ${Number(po.total_amount).toFixed(2)}
+                        ₦{Number(po.total_amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         {!isReceived ? (
@@ -417,7 +417,7 @@ export default function ProcurementView() {
                       />
 
                       <div className="w-20 text-right font-bold text-xs">
-                        ${(line.unitPrice * line.orderedQuantity).toFixed(2)}
+                        ₦{(line.unitPrice * line.orderedQuantity).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                       </div>
                     </div>
                   ))}
