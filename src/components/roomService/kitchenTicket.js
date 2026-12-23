@@ -21,8 +21,7 @@ const timeOf = (d) => {
   }
 }
 
-export function ticketHtml(order, { kitchenName = 'Room Service', paper = '80', reprint = false } = {}) {
-  const width = PAPER_SIZES[paper]?.width || PAPER_SIZES['80'].width
+function ticketBodyHtml(order, { kitchenName = 'Room Service', reprint = false } = {}) {
   const money = (n) => formatMoney(n, order.currency, { decimals: 0 })
   const lines = (order.items || [])
     .map(
@@ -32,24 +31,7 @@ export function ticketHtml(order, { kitchenName = 'Room Service', paper = '80', 
     )
     .join('')
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(order.orderNumber)}</title>
-<style>
-  @page { size: ${width} auto; margin: 2mm 3mm; }
-  * { box-sizing: border-box; }
-  body { width: ${width}; margin: 0; font-family: 'Courier New', ui-monospace, monospace; font-size: 12px; color: #000; }
-  .c { text-align: center; }
-  .big { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
-  .hd { font-size: 13px; font-weight: 700; text-transform: uppercase; }
-  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-  table { width: 100%; border-collapse: collapse; }
-  td { vertical-align: top; padding: 1px 0; }
-  .qty { width: 2.6em; font-weight: 700; font-size: 14px; }
-  .name { font-weight: 700; font-size: 13px; }
-  .amt { text-align: right; white-space: nowrap; padding-left: 4px; }
-  .note { font-size: 12px; font-style: italic; }
-  .row { display: flex; justify-content: space-between; }
-  .box { border: 1px solid #000; padding: 4px; margin-top: 4px; font-weight: 700; }
-</style></head><body>
+  return `
   <div class="c hd">${esc(kitchenName)}</div>
   ${reprint ? '<div class="c">*** REPRINT ***</div>' : ''}
   <hr>
@@ -71,33 +53,89 @@ export function ticketHtml(order, { kitchenName = 'Room Service', paper = '80', 
   <div class="c">Guest signature</div>
   <br><br>
   <div class="c">_________________________</div>
-  <br>
-</body></html>`
+  <br>`
 }
 
-/** Prints the ticket; resolves once the print dialog has been handed the page (not when paper comes out). */
-export function printTicket(order, options) {
+function ticketCss(scope, width) {
+  return `
+  ${scope} { width: ${width}; margin: 0; font-family: 'Courier New', ui-monospace, monospace; font-size: 12px; color: #000; background: #fff; }
+  ${scope} * { box-sizing: border-box; }
+  ${scope} .c { text-align: center; }
+  ${scope} .big { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  ${scope} .hd { font-size: 13px; font-weight: 700; text-transform: uppercase; }
+  ${scope} hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  ${scope} table { width: 100%; border-collapse: collapse; }
+  ${scope} td { vertical-align: top; padding: 1px 0; }
+  ${scope} .qty { width: 2.6em; font-weight: 700; font-size: 14px; }
+  ${scope} .name { font-weight: 700; font-size: 13px; }
+  ${scope} .amt { text-align: right; white-space: nowrap; padding-left: 4px; }
+  ${scope} .note { font-size: 12px; font-style: italic; }
+  ${scope} .row { display: flex; justify-content: space-between; }
+  ${scope} .box { border: 1px solid #000; padding: 4px; margin-top: 4px; font-weight: 700; }`
+}
+
+export function ticketHtml(order, options = {}) {
+  const width = PAPER_SIZES[options.paper]?.width || PAPER_SIZES['80'].width
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(order.orderNumber)}</title>
+<style>
+  @page { size: ${width} auto; margin: 2mm 3mm; }
+  ${ticketCss('body', width)}
+</style></head><body>${ticketBodyHtml(order, options)}</body></html>`
+}
+
+/**
+ * Prints only the selected ticket on both mobile (iOS/Android) and desktop browsers.
+ * Mobile browsers ignore iframe.contentWindow.print() and print the parent page instead, so we
+ * mount a print-only root on document.body and hide the rest of the page via @media print.
+ */
+export function printTicket(order, options = {}) {
   return new Promise((resolve) => {
-    const frame = document.createElement('iframe')
-    frame.setAttribute('aria-hidden', 'true')
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
-    document.body.appendChild(frame)
-    const doc = frame.contentWindow.document
-    doc.open()
-    doc.write(ticketHtml(order, options))
-    doc.close()
-    const go = () => {
-      try {
-        frame.contentWindow.focus()
-        frame.contentWindow.print()
-      } finally {
-        // Give the browser time to spool before the frame goes away
-        setTimeout(() => frame.remove(), 1500)
-        resolve()
+    const width = PAPER_SIZES[options.paper]?.width || PAPER_SIZES['80'].width
+    const ROOT_ID = 'smartstay-ticket-print-root'
+    const STYLE_ID = 'smartstay-ticket-print-style'
+
+    document.getElementById(ROOT_ID)?.remove()
+    document.getElementById(STYLE_ID)?.remove()
+
+    const style = document.createElement('style')
+    style.id = STYLE_ID
+    style.textContent = `
+      #${ROOT_ID} { display: none; }
+      @media print {
+        @page { size: ${width} auto; margin: 2mm 3mm; }
+        html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        body > *:not(#${ROOT_ID}) { display: none !important; }
+        #${ROOT_ID} { display: block !important; }
+        ${ticketCss(`#${ROOT_ID}`, width)}
       }
+    `
+
+    const root = document.createElement('div')
+    root.id = ROOT_ID
+    root.innerHTML = ticketBodyHtml(order, options)
+
+    document.head.appendChild(style)
+    document.body.appendChild(root)
+
+    let cleaned = false
+    const cleanup = () => {
+      if (cleaned) return
+      cleaned = true
+      window.removeEventListener('afterprint', cleanup)
+      root.remove()
+      style.remove()
+      resolve()
     }
-    // Let fonts and layout settle
-    setTimeout(go, 150)
+
+    window.addEventListener('afterprint', cleanup)
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        // Fallback cleanup for mobile browsers that do not fire afterprint
+        setTimeout(cleanup, 2000)
+      }
+    }, 80)
   })
 }
 
