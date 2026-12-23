@@ -20,6 +20,7 @@ export default function RoomServiceMenuManager({ onToast }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null) // item being edited (or EMPTY_ITEM for new)
   const [editingCategory, setEditingCategory] = useState(null) // category being created or renamed
+  const [uploadingItemId, setUploadingItemId] = useState(null)
   const [importing, setImporting] = useState(false)
   const fileRef = useRef(null)
 
@@ -96,6 +97,31 @@ export default function RoomServiceMenuManager({ onToast }) {
       await load()
     } catch (err) {
       onToast?.(err.message, 'error')
+    }
+  }
+
+  const quickUploadPhoto = async (item, e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 8 * 1024 * 1024) return onToast?.('Photos must be 8 MB or smaller', 'error')
+    setUploadingItemId(item.id)
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(r.result)
+        r.onerror = reject
+        r.readAsDataURL(file)
+      })
+      const url = await roomServiceService.uploadPhoto(dataUrl)
+      if (!url) throw new Error('Photo upload did not return a URL')
+      await roomServiceService.updateItem(item.id, { imageUrl: url })
+      setMenu((m) => ({ ...m, items: m.items.map((i) => (i.id === item.id ? { ...i, imageUrl: url } : i)) }))
+      onToast?.(`Photo updated for ${item.name}`)
+    } catch (err) {
+      onToast?.(err.message || 'Could not upload the photo', 'error')
+    } finally {
+      setUploadingItemId(null)
     }
   }
 
@@ -216,13 +242,33 @@ export default function RoomServiceMenuManager({ onToast }) {
             <ul className="divide-y divide-[#F1F5F9]">
               {list.map((item) => (
                 <li key={item.id} className="flex items-center gap-4 px-5 py-3">
-                  <div className="w-14 h-14 rounded-xl bg-[#F1F5F9] overflow-hidden shrink-0 flex items-center justify-center">
-                    {item.imageUrl ? (
-                      <img src={resolvePhotoUrl(item.imageUrl)} alt="" className="w-full h-full object-cover" />
+                  <label
+                    className="w-14 h-14 rounded-xl bg-[#F1F5F9] border border-dashed border-[#CBD5E1] overflow-hidden shrink-0 flex items-center justify-center cursor-pointer relative group"
+                    title={item.imageUrl ? 'Tap to change photo' : 'Tap to upload photo'}
+                  >
+                    {uploadingItemId === item.id ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-[#64748B]" />
+                    ) : item.imageUrl ? (
+                      <>
+                        <img src={resolvePhotoUrl(item.imageUrl)} alt={item.name} className="w-full h-full object-cover" />
+                        <span className="absolute inset-0 bg-[#0B1F3A]/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <ImagePlus className="w-4 h-4 text-white" />
+                        </span>
+                      </>
                     ) : (
-                      <UtensilsCrossed className="w-5 h-5 text-[#CBD5E1]" />
+                      <span className="flex flex-col items-center text-[10px] text-[#64748B]">
+                        <ImagePlus className="w-4 h-4 mb-0.5" />
+                        Photo
+                      </span>
                     )}
-                  </div>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploadingItemId === item.id}
+                      onChange={(e) => quickUploadPhoto(item, e)}
+                    />
+                  </label>
                   <div className="flex-1 min-w-0">
                     <div className={`font-semibold ${item.isAvailable ? 'text-[#0B1F3A]' : 'text-[#94A3B8]'}`}>{item.name}</div>
                     {item.description && <div className="text-xs text-[#64748B] truncate">{item.description}</div>}
