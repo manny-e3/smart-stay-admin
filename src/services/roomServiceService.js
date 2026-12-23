@@ -3,38 +3,32 @@ import { api } from './apiClient'
 /** Room service: the kitchen's order queue and the food & drinks menu guests order from. */
 export const roomServiceService = {
   async getOrders(scope = 'active') {
-    const res = await api.get('/admin/room-service/orders', { params: { scope } })
-    return res.data || []
+    const data = await api.get('/admin/room-service/orders', { scope })
+    return Array.isArray(data) ? data : []
   },
 
   async setStatus(id, status) {
-    const res = await api.patch(`/admin/room-service/orders/${id}/status`, { status })
-    return res.data
+    return api.patch(`/admin/room-service/orders/${id}/status`, { status })
   },
 
   async markPrinted(id) {
-    const res = await api.post(`/admin/room-service/orders/${id}/printed`, {})
-    return res.data
+    return api.post(`/admin/room-service/orders/${id}/printed`, {})
   },
 
   async voidOrder(id, reason) {
-    const res = await api.post(`/admin/room-service/orders/${id}/void`, reason ? { reason } : {})
-    return res.data
+    return api.post(`/admin/room-service/orders/${id}/void`, reason ? { reason } : {})
   },
 
   async getMenu() {
-    const res = await api.get('/admin/room-service/menu')
-    return res.data
+    return api.get('/admin/room-service/menu')
   },
 
   async createCategory(data) {
-    const res = await api.post('/admin/room-service/menu/categories', data)
-    return res.data
+    return api.post('/admin/room-service/menu/categories', data)
   },
 
   async updateCategory(id, data) {
-    const res = await api.patch(`/admin/room-service/menu/categories/${id}`, data)
-    return res.data
+    return api.patch(`/admin/room-service/menu/categories/${id}`, data)
   },
 
   async deleteCategory(id) {
@@ -42,13 +36,11 @@ export const roomServiceService = {
   },
 
   async createItem(data) {
-    const res = await api.post('/admin/room-service/menu/items', data)
-    return res.data
+    return api.post('/admin/room-service/menu/items', data)
   },
 
   async updateItem(id, data) {
-    const res = await api.patch(`/admin/room-service/menu/items/${id}`, data)
-    return res.data
+    return api.patch(`/admin/room-service/menu/items/${id}`, data)
   },
 
   async deleteItem(id) {
@@ -58,11 +50,15 @@ export const roomServiceService = {
   /** Uploads a photo (data URL) and returns its stored URL. */
   async uploadPhoto(dataUrl) {
     const res = await api.post('/admin/room-service/menu/photo', { dataUrl })
-    return res.data?.url
+    return res?.url
   },
 
   async importMenu(rows) {
-    return api.post('/admin/room-service/menu/import', { rows })
+    const res = await api.post('/admin/room-service/menu/import', { rows })
+    if (res && res.created !== undefined) {
+      return { ...res, message: `${res.created} added, ${res.updated} updated` }
+    }
+    return res
   },
 }
 
