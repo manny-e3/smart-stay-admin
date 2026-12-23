@@ -28,8 +28,20 @@ export default function ProcurementView() {
 
   // Modals
   const [newPoModalOpen, setNewPoModalOpen] = useState(false)
+  const [newVendorModalOpen, setNewVendorModalOpen] = useState(false)
   const [receiveModalOpen, setReceiveModalOpen] = useState(false)
   const [activePoDetail, setActivePoDetail] = useState(null)
+
+  // New Vendor Form
+  const [vendorForm, setVendorForm] = useState({
+    companyName: '',
+    contactName: '',
+    email: '',
+    phone: '',
+    paymentTerms: 'Net 30',
+    address: '',
+  })
+  const [savingVendor, setSavingVendor] = useState(false)
 
   // New PO Form
   const [selectedVendorId, setSelectedVendorId] = useState('')
@@ -64,6 +76,34 @@ export default function ProcurementView() {
   useEffect(() => {
     loadData()
   }, [selectedStatus])
+
+  const handleCreateVendor = async (e) => {
+    e.preventDefault()
+    if (!vendorForm.companyName.trim()) {
+      showToast('Please enter the vendor company name')
+      return
+    }
+    try {
+      setSavingVendor(true)
+      const created = await procurementService.createVendor({
+        companyName: vendorForm.companyName.trim(),
+        contactName: vendorForm.contactName.trim() || undefined,
+        email: vendorForm.email.trim() || undefined,
+        phone: vendorForm.phone.trim() || undefined,
+        paymentTerms: vendorForm.paymentTerms || 'Net 30',
+        address: vendorForm.address.trim() || undefined,
+      })
+      showToast(`Vendor "${vendorForm.companyName.trim()}" added!`)
+      setNewVendorModalOpen(false)
+      setVendorForm({ companyName: '', contactName: '', email: '', phone: '', paymentTerms: 'Net 30', address: '' })
+      await loadData()
+      if (created?.id) setSelectedVendorId(String(created.id))
+    } catch (err) {
+      showToast(err.message || 'Failed to add vendor')
+    } finally {
+      setSavingVendor(false)
+    }
+  }
 
   const handleCreatePo = async () => {
     if (!selectedVendorId) {
@@ -144,8 +184,17 @@ export default function ProcurementView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
+            type="button"
+            onClick={() => setNewVendorModalOpen(true)}
+            className="btn-secondary text-xs flex items-center gap-2"
+          >
+            <Building className="w-4 h-4" />
+            <span>Add Vendor</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setPoLines([{ itemId: '', orderedQuantity: 10, unitPrice: 0 }])
               setNewPoModalOpen(true)
@@ -333,9 +382,19 @@ export default function ProcurementView() {
 
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">
-                  Supplier Vendor:
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-[#64748B] uppercase">
+                    Supplier Vendor:
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setNewVendorModalOpen(true)}
+                    className="text-[11px] font-bold text-[#C9A227] hover:underline flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add New Vendor</span>
+                  </button>
+                </div>
                 <select
                   value={selectedVendorId}
                   onChange={(e) => setSelectedVendorId(e.target.value)}
@@ -440,6 +499,120 @@ export default function ProcurementView() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Add Vendor Modal */}
+      {newVendorModalOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleCreateVendor}
+            className="hotel-card w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 space-y-4 bg-white animate-fade-in max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#F1F5F9]">
+              <div>
+                <h3 className="font-headline font-bold text-base text-[#0B1F3A]">Add Supplier Vendor</h3>
+                <p className="text-xs text-[#64748B]">Register a new vendor for purchase orders and stock intake.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewVendorModalOpen(false)}
+                className="p-1 rounded-lg text-[#64748B] hover:bg-[#F4F4F2]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Company Name *</label>
+                <input
+                  required
+                  autoFocus
+                  type="text"
+                  placeholder="e.g. Lagos Fresh Foods & Supplies"
+                  value={vendorForm.companyName}
+                  onChange={(e) => setVendorForm((f) => ({ ...f, companyName: e.target.value }))}
+                  className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Contact Person</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Chinedu Okafor"
+                    value={vendorForm.contactName}
+                    onChange={(e) => setVendorForm((f) => ({ ...f, contactName: e.target.value }))}
+                    className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Payment Terms</label>
+                  <select
+                    value={vendorForm.paymentTerms}
+                    onChange={(e) => setVendorForm((f) => ({ ...f, paymentTerms: e.target.value }))}
+                    className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#C9A227]"
+                  >
+                    <option value="On Delivery">On Delivery</option>
+                    <option value="Net 7">Net 7</option>
+                    <option value="Net 15">Net 15</option>
+                    <option value="Net 30">Net 30</option>
+                    <option value="Prepaid">Prepaid</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    placeholder="+234 800 000 0000"
+                    value={vendorForm.phone}
+                    onChange={(e) => setVendorForm((f) => ({ ...f, phone: e.target.value }))}
+                    className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Email</label>
+                  <input
+                    type="email"
+                    placeholder="orders@vendor.com"
+                    value={vendorForm.email}
+                    onChange={(e) => setVendorForm((f) => ({ ...f, email: e.target.value }))}
+                    className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[#64748B] uppercase block mb-1">Address (optional)</label>
+                <input
+                  type="text"
+                  placeholder="Office or warehouse address"
+                  value={vendorForm.address}
+                  onChange={(e) => setVendorForm((f) => ({ ...f, address: e.target.value }))}
+                  className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-[#C9A227]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 pt-3 border-t border-[#F1F5F9]">
+              <button
+                type="button"
+                onClick={() => setNewVendorModalOpen(false)}
+                className="btn-secondary flex-1 text-xs"
+                disabled={savingVendor}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary flex-1 text-xs" disabled={savingVendor}>
+                {savingVendor ? 'Saving...' : 'Save Vendor'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
