@@ -19,6 +19,7 @@ export default function RoomServiceMenuManager({ onToast }) {
   const [section, setSection] = useState('food')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null) // item being edited (or EMPTY_ITEM for new)
+  const [editingCategory, setEditingCategory] = useState(null) // category being created or renamed
   const [importing, setImporting] = useState(false)
   const fileRef = useRef(null)
 
@@ -51,26 +52,12 @@ export default function RoomServiceMenuManager({ onToast }) {
     return groups
   }, [categories, items])
 
-  const addCategory = async () => {
-    const name = window.prompt(`New ${section === 'food' ? 'food' : 'drinks'} category (e.g. ${section === 'food' ? 'Breakfast, Mains, Desserts' : 'Soft drinks, Cocktails, Wine'}):`)
-    if (!name?.trim()) return
-    try {
-      await roomServiceService.createCategory({ name: name.trim(), section, displayOrder: categories.length })
-      await load()
-    } catch (err) {
-      onToast?.(err.message, 'error')
-    }
+  const addCategory = () => {
+    setEditingCategory({ name: '', section, isActive: true })
   }
 
-  const renameCategory = async (cat) => {
-    const name = window.prompt('Category name:', cat.name)
-    if (!name?.trim() || name.trim() === cat.name) return
-    try {
-      await roomServiceService.updateCategory(cat.id, { name: name.trim() })
-      await load()
-    } catch (err) {
-      onToast?.(err.message, 'error')
-    }
+  const renameCategory = (cat) => {
+    setEditingCategory({ ...cat })
   }
 
   const toggleCategory = async (cat) => {
@@ -261,6 +248,21 @@ export default function RoomServiceMenuManager({ onToast }) {
         </section>
       ))}
 
+      {editingCategory && (
+        <CategoryModal
+          category={editingCategory}
+          displayOrder={(menu?.categories || []).filter((c) => c.section === editingCategory.section).length}
+          onClose={() => setEditingCategory(null)}
+          onSaved={async (savedSection, isNew) => {
+            setEditingCategory(null)
+            if (savedSection) setSection(savedSection)
+            await load()
+            onToast?.(isNew ? 'Category added' : 'Category updated')
+          }}
+          onError={(m) => onToast?.(m, 'error')}
+        />
+      )}
+
       {editing && (
         <MenuItemModal
           item={editing}
@@ -412,5 +414,126 @@ function Field({ label, children }) {
       <span className="text-xs font-semibold text-[#475569] block mb-1">{label}</span>
       {children}
     </label>
+  )
+}
+
+const CATEGORY_SUGGESTIONS = {
+  food: ['Breakfast', 'Starters', 'Mains', 'Grills', 'Sides', 'Desserts'],
+  drinks: ['Soft drinks', 'Juices & Smoothies', 'Cocktails', 'Wine', 'Beer', 'Hot drinks'],
+}
+
+function CategoryModal({ category, displayOrder, onClose, onSaved, onError }) {
+  const isNew = !category.id
+  const [name, setName] = useState(category.name || '')
+  const [sec, setSec] = useState(category.section || 'food')
+  const [isActive, setIsActive] = useState(category.isActive ?? true)
+  const [saving, setSaving] = useState(false)
+
+  const save = async (e) => {
+    e.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) return onError('Enter a category name')
+    setSaving(true)
+    try {
+      if (isNew) {
+        await roomServiceService.createCategory({ name: trimmed, section: sec, displayOrder })
+      } else {
+        await roomServiceService.updateCategory(category.id, { name: trimmed, section: sec, isActive })
+      }
+      await onSaved(sec, isNew)
+    } catch (err) {
+      onError(err.message || 'Could not save category')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#0B1F3A]/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+      <form onSubmit={save} className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB]">
+          <h2 className="font-headline font-bold text-lg text-[#0B1F3A]">{isNew ? 'Add category' : 'Edit category'}</h2>
+          <button type="button" onClick={onClose} className="btn-ghost" aria-label="Close">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div>
+            <span className="text-xs font-semibold text-[#475569] block mb-1.5">Menu section</span>
+            <div className="grid grid-cols-2 gap-2">
+              {SECTIONS.map((s) => {
+                const Icon = s.icon
+                const active = sec === s.id
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSec(s.id)}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-semibold transition-colors ${
+                      active ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]' : 'bg-white text-[#475569] border-[#E5E7EB] hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {s.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Field label="Category name">
+            <input
+              required
+              autoFocus
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="input"
+              placeholder={sec === 'drinks' ? 'e.g. Soft drinks, Cocktails, Wine' : 'e.g. Breakfast, Mains, Desserts'}
+            />
+          </Field>
+
+          {isNew && (
+            <div>
+              <span className="text-[11px] font-semibold text-[#64748B] block mb-1.5">Quick suggestions</span>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORY_SUGGESTIONS[sec].map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setName(label)}
+                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                      name.trim().toLowerCase() === label.toLowerCase()
+                        ? 'bg-[#FEF3C7] border-[#C9A227] text-[#0B1F3A] font-semibold'
+                        : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#475569] hover:border-[#CBD5E1]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isNew && (
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" className="w-4 h-4 accent-[#16A34A]" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+              Visible to guests in the app
+            </label>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 px-6 py-4 border-t border-[#E5E7EB] bg-[#F9F9F7]">
+          <button type="button" className="btn-secondary text-sm" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button type="submit" className="btn-primary text-sm" disabled={saving || !name.trim()}>
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {isNew ? 'Add category' : 'Save changes'}
+          </button>
+        </div>
+      </form>
+      <style>{`.input{width:100%;border:1px solid #E5E7EB;border-radius:.6rem;padding:.55rem .75rem;font-size:.875rem;background:#fff}.input:focus{outline:none;border-color:#C9A227}`}</style>
+    </div>
   )
 }
