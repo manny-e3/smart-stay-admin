@@ -22,7 +22,7 @@ import { printTicket, playChime, PAPER_SIZES } from './roomService/kitchenTicket
 import RoomServiceMenuManager from './roomService/RoomServiceMenuManager'
 
 const PRINT_KEY = 'smartstay.roomservice.print'
-const MENU_ROLES = ['manager', 'admin']
+const MENU_ROLES = ['manager', 'admin', 'super_admin']
 
 const COLUMNS = [
   { status: 'sent_to_kitchen', label: 'New', icon: Receipt, tone: 'text-[#B45309] bg-[#FEF3C7]' },
@@ -302,7 +302,7 @@ export default function RoomServiceView() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-white border border-[#E5E7EB] rounded-xl p-1 w-full sm:w-fit overflow-x-auto">
+      <div className="flex flex-wrap gap-1 bg-white border border-[#E5E7EB] rounded-xl p-1 w-full sm:w-fit">
         {tabs.map((t) => {
           const Icon = t.icon
           const active = tab === t.id
