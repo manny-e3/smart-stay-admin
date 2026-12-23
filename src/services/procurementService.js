@@ -2,29 +2,26 @@ import { api } from './apiClient'
 
 export const procurementService = {
   async getVendors() {
-    const res = await api.get('/admin/procurement/vendors')
-    return res.data || []
+    const data = await api.get('/admin/procurement/vendors')
+    return Array.isArray(data) ? data : []
   },
 
   async createVendor(vendorData) {
-    const res = await api.post('/admin/procurement/vendors', vendorData)
-    return res.data
+    return await api.post('/admin/procurement/vendors', vendorData)
   },
 
   async getOrders(status) {
     const params = status ? { status } : {}
-    const res = await api.get('/admin/procurement/orders', { params })
-    return res.data || []
+    const data = await api.get('/admin/procurement/orders', params)
+    return Array.isArray(data) ? data : []
   },
 
   async createOrder(orderData) {
-    const res = await api.post('/admin/procurement/orders', orderData)
-    return res.data
+    return await api.post('/admin/procurement/orders', orderData)
   },
 
   async getOrderDetail(id) {
-    const res = await api.get(`/admin/procurement/orders/${id}`)
-    return res.data
+    return await api.get(`/admin/procurement/orders/${id}`)
   },
 
   async receiveOrder(id, receivedItems) {

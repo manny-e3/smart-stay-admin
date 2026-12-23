@@ -170,6 +170,9 @@ export default function StaffAccountsView() {
     service: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     maintenance: 'bg-amber-100 text-amber-800 border-amber-200',
     front_desk: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+    storekeeper: 'bg-orange-100 text-orange-800 border-orange-200',
+    accountant: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    auditor: 'bg-slate-100 text-slate-800 border-slate-200',
   }
 
   return (
@@ -230,9 +233,12 @@ export default function StaffAccountsView() {
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
               <option value="manager">Manager</option>
-              <option value="service">Service</option>
+              <option value="service">Room Service / Outlet</option>
               <option value="maintenance">Maintenance</option>
               <option value="front_desk">Front Desk</option>
+              <option value="storekeeper">Store Department</option>
+              <option value="accountant">Accounts Department</option>
+              <option value="auditor">Auditor</option>
             </select>
           </div>
 
@@ -467,11 +473,14 @@ export default function StaffAccountsView() {
                   onChange={(e) => setNewRole(e.target.value)}
                   className="hotel-input text-xs h-9"
                 >
-                  <option value="service">Service (Guest Requests & Amenities)</option>
+                  <option value="service">Room Service / Outlet (Orders & Requests)</option>
                   <option value="maintenance">Maintenance (Alerts & Telemetry)</option>
-                  <option value="front_desk">Front Desk (Check-ins & Keys)</option>
-                  <option value="manager">Manager (Audits & Energy Analytics)</option>
-                  <option value="admin">Admin (Full System Privileges)</option>
+                  <option value="front_desk">Front Desk (Check-ins, Folios & Keys)</option>
+                  <option value="storekeeper">Store Department (Inventory & Procurement)</option>
+                  <option value="accountant">Accounts Department (All Daily Transactions & Folios)</option>
+                  <option value="auditor">Auditor (Read-Only Transactions & Audit Trail)</option>
+                  <option value="manager">Manager (Operations, Menu & Reports)</option>
+                  <option value="admin">IT / Admin (All Registration, Menu & System Setup)</option>
                 </select>
               </div>
 
@@ -550,11 +559,14 @@ export default function StaffAccountsView() {
                   onChange={(e) => setEditRole(e.target.value)}
                   className="hotel-input text-xs h-9"
                 >
-                  <option value="service">Service</option>
+                  <option value="service">Room Service / Outlet</option>
                   <option value="maintenance">Maintenance</option>
                   <option value="front_desk">Front Desk</option>
+                  <option value="storekeeper">Store Department</option>
+                  <option value="accountant">Accounts Department</option>
+                  <option value="auditor">Auditor</option>
                   <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
+                  <option value="admin">IT / Admin</option>
                 </select>
               </div>
 

@@ -24,8 +24,8 @@ import roomsService from '../services/roomsService'
 import { useAuth } from '../context/AuthContext'
 import { roomOptionLabel } from './rooms/roomStatus'
 
-const MANAGE_ROLES = ['manager', 'admin']
-const STOCK_ROLES = ['service', 'maintenance', 'manager', 'admin']
+const MANAGE_ROLES = ['manager', 'admin', 'super_admin', 'storekeeper']
+const STOCK_ROLES = ['service', 'maintenance', 'manager', 'admin', 'super_admin', 'storekeeper']
 
 /** Stock movement types. `dir`: +1 adds stock, -1 removes it, 0 = signed adjustment. */
 const MOVEMENT_TYPES = {
@@ -180,7 +180,14 @@ export default function InventoryManagementView() {
     if (rooms.length) return
     try {
       const board = await roomsService.getRoomBoard()
-      setRooms((board?.floors || []).flatMap((f) => f.rooms || []))
+      const fromFloors = Array.isArray(board?.floors)
+        ? board.floors.flatMap((f) => f.rooms || [])
+        : Array.isArray(board?.rooms)
+          ? board.rooms
+          : Array.isArray(board)
+            ? board
+            : []
+      setRooms(fromFloors)
     } catch {
       /* room pickers stay empty */
     }

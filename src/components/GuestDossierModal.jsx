@@ -15,9 +15,11 @@ import {
   AlertTriangle,
   History,
   Building,
+  Receipt,
 } from 'lucide-react'
 import guestsService from '../services/guestsService'
 import { API_BASE_URL } from '../services/apiClient'
+import { formatMoney } from '../utils/money'
 
 const ID_TYPE_LABELS = {
   national_id: 'national ID',
@@ -369,6 +371,54 @@ export default function GuestDossierModal({
                   <p className="text-xs text-[#0B1F3A]">
                     {guest.notes || 'No specific preferences recorded for this profile.'}
                   </p>
+                </div>
+
+                {/* Consumption & Folio Charges (Food, Drinks, Minibar, Laundry, etc.) */}
+                <div>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h4 className="font-headline font-bold text-sm text-[#0B1F3A] flex items-center gap-1.5">
+                      <Receipt className="w-4 h-4 text-[#C9A227]" />
+                      <span>Consumption & Charges ({guest.consumption?.length || 0})</span>
+                    </h4>
+                    {guest.consumption?.length > 0 && (
+                      <span className="text-xs font-bold text-[#0B1F3A]">
+                        Total:{' '}
+                        {formatMoney(
+                          guest.consumption.reduce((s, c) => s + Number(c.total || 0), 0),
+                          guest.consumption[0]?.currency || 'NGN',
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {guest.consumption && guest.consumption.length > 0 ? (
+                    <div className="bg-[#F9F9F7] border border-[#E5E7EB] rounded-xl divide-y divide-[#E5E7EB] max-h-56 overflow-y-auto">
+                      {guest.consumption.map((c) => (
+                        <div key={c.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-[#0B1F3A]/10 text-[#0B1F3A] text-[10px] font-bold uppercase">
+                                {String(c.chargeType || 'other').replace('_', ' ')}
+                              </span>
+                              {c.roomNumber && (
+                                <span className="text-[10px] font-semibold text-[#64748B]">Room {c.roomNumber}</span>
+                              )}
+                              <span className="text-[10px] text-[#94A3B8]">
+                                {c.createdAt ? new Date(c.createdAt).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                              </span>
+                            </div>
+                            <p className="text-[#0B1F3A] font-medium truncate mt-0.5">{c.description}</p>
+                          </div>
+                          <span className={`font-bold shrink-0 ${c.total < 0 ? 'text-emerald-700' : 'text-[#0B1F3A]'}`}>
+                            {formatMoney(c.total, c.currency || 'NGN')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#64748B] bg-[#F9F9F7] border border-[#E5E7EB] rounded-xl px-3.5 py-3">
+                      No food, drinks, minibar, or laundry charges recorded yet.
+                    </p>
+                  )}
                 </div>
 
                 {/* Stay History Table */}

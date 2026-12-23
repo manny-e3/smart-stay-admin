@@ -123,55 +123,60 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       title: 'OPERATIONS',
       items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid, path: '/dashboard' },
-        { id: 'rooms', label: 'Rooms Board', icon: BedDouble, path: '/rooms' },
-        { id: 'front-desk', label: 'Front Desk', icon: Compass, path: '/front-desk' },
-        { id: 'housekeeping', label: 'Housekeeping', icon: Sparkles, path: '/housekeeping' },
-        { id: 'requests', label: 'Service Requests', icon: CheckSquare, path: '/requests' },
-        { id: 'room-service', label: 'Room Service', icon: UtensilsCrossed, path: '/room-service', minTier: 2 },
-        { id: 'alerts', label: 'Maintenance Alerts', icon: Bell, path: '/alerts' },
+        { id: 'rooms', label: 'Rooms Board', icon: BedDouble, path: '/rooms', roles: ['admin', 'manager', 'front_desk', 'service', 'maintenance'] },
+        { id: 'front-desk', label: 'Front Desk', icon: Compass, path: '/front-desk', roles: ['admin', 'manager', 'front_desk'] },
+        { id: 'housekeeping', label: 'Housekeeping', icon: Sparkles, path: '/housekeeping', roles: ['admin', 'manager', 'service'] },
+        { id: 'requests', label: 'Service Requests', icon: CheckSquare, path: '/requests', roles: ['admin', 'manager', 'service', 'front_desk'] },
+        { id: 'room-service', label: 'Room Service', icon: UtensilsCrossed, path: '/room-service', minTier: 2, roles: ['admin', 'manager', 'service', 'front_desk'] },
+        { id: 'alerts', label: 'Maintenance Alerts', icon: Bell, path: '/alerts', roles: ['admin', 'manager', 'maintenance'] },
       ],
     },
     {
       title: 'INVENTORY & FINANCE',
       items: [
-        { id: 'inventory', label: 'Stock & Minibar', icon: Package, path: '/inventory', minTier: 2 },
-        { id: 'procurement', label: 'Procurement POs', icon: Truck, path: '/procurement', minTier: 2 },
-        { id: 'finance', label: 'Folio Billing', icon: Receipt, path: '/finance', minTier: 2 },
-        { id: 'payments', label: 'Payments', icon: CreditCard, path: '/payments' },
+        { id: 'inventory', label: 'Stock & Minibar', icon: Package, path: '/inventory', minTier: 2, roles: ['admin', 'manager', 'storekeeper', 'service', 'maintenance'] },
+        { id: 'procurement', label: 'Procurement POs', icon: Truck, path: '/procurement', minTier: 2, roles: ['admin', 'manager', 'storekeeper', 'accountant', 'auditor'] },
+        { id: 'finance', label: 'Folio Billing', icon: Receipt, path: '/finance', minTier: 2, roles: ['admin', 'manager', 'accountant', 'auditor', 'front_desk'] },
+        { id: 'payments', label: 'Payments', icon: CreditCard, path: '/payments', roles: ['admin', 'manager', 'accountant', 'auditor', 'front_desk'] },
       ],
     },
     {
       title: 'GUEST RELATIONS',
       items: [
-        { id: 'guests', label: 'Guests CRM', icon: Users, path: '/guests' },
-        { id: 'feedback', label: 'Guest Feedback', icon: Star, path: '/feedback' },
+        { id: 'guests', label: 'Guests CRM', icon: Users, path: '/guests', roles: ['admin', 'manager', 'front_desk', 'accountant', 'auditor'] },
+        { id: 'feedback', label: 'Guest Feedback', icon: Star, path: '/feedback', roles: ['admin', 'manager', 'auditor'] },
       ],
     },
     {
       title: 'AUTOMATION & TELEMETRY',
       items: [
-        { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy', minTier: 2 },
-        { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins', minTier: 3 },
+        { id: 'energy', label: 'Energy Analytics', icon: Zap, path: '/energy', minTier: 2, roles: ['admin', 'manager', 'maintenance', 'auditor'] },
+        { id: 'dustbins', label: 'Central Dustbin', icon: Trash2, path: '/dustbins', minTier: 3, roles: ['admin', 'manager', 'maintenance', 'service'] },
       ],
     },
     {
       title: 'ADMINISTRATION',
       items: [
-        { id: 'staff', label: 'Staff Accounts', icon: ShieldCheck, path: '/staff' },
-        { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings' },
-        { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates' },
-        { id: 'subscription', label: 'Subscription', icon: CreditCard, path: '/subscription' },
-        { id: 'settings', label: 'Hotel Settings', icon: Settings, path: '/settings' },
-        { id: 'audit', label: 'Audit Trail', icon: History, path: '/audit' },
+        { id: 'staff', label: 'Staff Accounts', icon: ShieldCheck, path: '/staff', roles: ['admin'] },
+        { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings', roles: ['admin'] },
+        { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates', roles: ['admin', 'manager'] },
+        { id: 'subscription', label: 'Subscription', icon: CreditCard, path: '/subscription', roles: ['admin'] },
+        { id: 'settings', label: 'Hotel Settings', icon: Settings, path: '/settings', roles: ['admin'] },
+        { id: 'audit', label: 'Audit Trail', icon: History, path: '/audit', roles: ['admin', 'manager', 'accountant', 'auditor'] },
       ],
     },
   ]
 
   const currentTier = !isSuperAdmin && staff?.hotelPlan?.tier ? staff.hotelPlan.tier : 3
+  const currentRole = staff?.role
   const visibleHotelSections = hotelSections
     .map((sec) => ({
       ...sec,
-      items: sec.items.filter((item) => !item.minTier || currentTier >= item.minTier),
+      items: sec.items.filter(
+        (item) =>
+          (!item.minTier || currentTier >= item.minTier) &&
+          (isSuperAdmin || !item.roles || item.roles.includes(currentRole)),
+      ),
     }))
     .filter((sec) => sec.items.length > 0)
 

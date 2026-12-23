@@ -3,13 +3,12 @@ import { api } from './apiClient'
 export const financeService = {
   async getFolios(status) {
     const params = status ? { status } : {}
-    const res = await api.get('/admin/finance/folios', { params })
-    return res.data || []
+    const data = await api.get('/admin/finance/folios', params)
+    return Array.isArray(data) ? data : []
   },
 
   async getFolioDetail(id) {
-    const res = await api.get(`/admin/finance/folios/${id}`)
-    return res.data
+    return await api.get(`/admin/finance/folios/${id}`)
   },
 
   async postCharge(id, chargeData) {
@@ -21,8 +20,7 @@ export const financeService = {
   },
 
   async getManagerDailyReport() {
-    const res = await api.get('/admin/finance/reports/manager-daily')
-    return res.data
+    return await api.get('/admin/finance/reports/manager-daily')
   },
 }
 
