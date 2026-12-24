@@ -79,6 +79,7 @@ export default function FrontDeskView() {
   const [extendStay, setExtendStay] = useState(null)
   const [editStay, setEditStay] = useState(null)
   const [accessCode, setAccessCode] = useState(null)
+  const [confirmAction, setConfirmAction] = useState(null) // { kind: 'checkout' | 'cancel' | 'noshow', stay }
 
   const showToast = (msg) => {
     setToast(msg)
@@ -195,19 +196,23 @@ export default function FrontDeskView() {
 
   const checkIn = (s) => run(s, () => staysService.checkIn(s.id), `${guestName(s)} checked in to Room ${s.room?.number || ''}`)
 
-  const checkOut = (s) => {
-    if (!window.confirm(`Check out ${guestName(s)} from Room ${s.room?.number || ''}?`)) return
-    run(s, () => staysService.checkOut(s.id), `${guestName(s)} checked out`)
-  }
+  const checkOut = (s) => setConfirmAction({ kind: 'checkout', stay: s })
 
-  const cancel = (s) => {
-    if (!window.confirm(`Cancel the reservation for ${guestName(s)}?`)) return
-    run(s, () => staysService.cancelStay(s.id, { reason: 'Cancelled at front desk' }), 'Reservation cancelled')
-  }
+  const cancel = (s) => setConfirmAction({ kind: 'cancel', stay: s })
 
-  const noShow = (s) => {
-    if (!window.confirm(`Mark ${guestName(s)} as a no-show?`)) return
-    run(s, () => staysService.markNoShow(s.id, { reason: 'Guest did not arrive' }), 'Marked as no-show')
+  const noShow = (s) => setConfirmAction({ kind: 'noshow', stay: s })
+
+  const executeConfirmAction = async () => {
+    if (!confirmAction) return
+    const { kind, stay: s } = confirmAction
+    setConfirmAction(null)
+    if (kind === 'checkout') {
+      await run(s, () => staysService.checkOut(s.id), `${guestName(s)} checked out`)
+    } else if (kind === 'cancel') {
+      await run(s, () => staysService.cancelStay(s.id, { reason: 'Cancelled at front desk' }), 'Reservation cancelled')
+    } else if (kind === 'noshow') {
+      await run(s, () => staysService.markNoShow(s.id, { reason: 'Guest did not arrive' }), 'Marked as no-show')
+    }
   }
 
   const issueKeys = (s) => run(s, () => staysService.issueKeys(s.id), `New digital keys sent for Room ${s.room?.number || ''}`)
@@ -456,7 +461,129 @@ export default function FrontDeskView() {
         }}
       />
       <AvailabilityDialog open={isAvailabilityOpen} onClose={() => setIsAvailabilityOpen(false)} />
+      <StayConfirmModal
+        action={confirmAction}
+        busy={confirmAction ? busyId === confirmAction.stay?.id : false}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={executeConfirmAction}
+      />
     </div>
+  )
+}
+
+function StayConfirmModal({ action, busy, onClose, onConfirm }) {
+  if (!action?.stay) return null
+  const { kind, stay: s } = action
+  const name = guestName(s)
+  const roomNum = s.room?.number ? `Room ${s.room.number}` : 'Unassigned room'
+
+  const meta = {
+    checkout: {
+      title: 'Confirm Check-Out',
+      subtitle: `Check out ${name} from ${roomNum}?`,
+      note: 'This will end the active stay, revoke the guest’s digital key & mobile session, and prepare the room for housekeeping.',
+      confirmLabel: 'Confirm Check-Out',
+      icon: LogOut,
+      iconBg: 'bg-[#0B1F3A]/10 text-[#0B1F3A]',
+      btnCls: 'bg-[#0B1F3A] hover:bg-[#16325C] text-white',
+    },
+    cancel: {
+      title: 'Cancel Reservation',
+      subtitle: `Cancel booking for ${name}?`,
+      note: 'This reservation will be marked cancelled and the room will be released for new bookings.',
+      confirmLabel: 'Cancel Reservation',
+      icon: Ban,
+      iconBg: 'bg-red-50 text-red-600',
+      btnCls: 'bg-red-600 hover:bg-red-700 text-white',
+    },
+    noshow: {
+      title: 'Mark as No-Show',
+      subtitle: `Mark ${name} as a no-show?`,
+      note: 'The guest did not arrive for this reservation. The room will be released back to inventory.',
+      confirmLabel: 'Mark No-Show',
+      icon: UserX,
+      iconBg: 'bg-amber-50 text-amber-700',
+      btnCls: 'bg-amber-600 hover:bg-amber-700 text-white',
+    },
+  }[kind]
+
+  const Icon = meta.icon
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 bg-[#0B1F3A]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={busy ? undefined : onClose}
+    >
+      <div
+        className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl border border-[#E5E7EB] overflow-hidden animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-[#F1F5F9]">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.iconBg}`}>
+              <Icon className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-headline font-bold text-base text-[#0B1F3A]">{meta.title}</h3>
+              <p className="text-xs text-[#64748B] mt-0.5">{meta.subtitle}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] cursor-pointer disabled:opacity-50"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-6 py-4 space-y-3.5">
+          <div className="bg-[#F9F9F7] border border-[#E5E7EB] rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#0B1F3A] text-[#FED255] font-bold text-xs flex items-center justify-center shrink-0">
+                {initials(s)}
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-[#0B1F3A] truncate">{name}</div>
+                <div className="text-[11px] text-[#64748B] truncate">
+                  {s.reference || `Stay #${s.id}`} · {fmt(s.arrival)} → {fmt(s.departure)}
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E5E7EB] font-bold text-[#0B1F3A] shrink-0">
+              {roomNum}
+            </span>
+          </div>
+
+          <p className="text-xs text-[#475569] leading-relaxed">{meta.note}</p>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 px-6 py-4 bg-[#F9F9F7] border-t border-[#E5E7EB]">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="h-9 px-4 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className={`h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors ${meta.btnCls}`}
+          >
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Icon className="w-3.5 h-3.5" />}
+            <span>{meta.confirmLabel}</span>
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
