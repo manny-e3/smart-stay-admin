@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import staffService from '../services/staffService'
+import { getCustomRoles } from '../utils/roleAccess'
 
 export default function StaffAccountsView() {
   const [staffList, setStaffList] = useState([])
@@ -30,6 +31,13 @@ export default function StaffAccountsView() {
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'active' | 'inactive'
+  const [customRoles, setCustomRoles] = useState(getCustomRoles)
+
+  useEffect(() => {
+    const sync = () => setCustomRoles(getCustomRoles())
+    window.addEventListener('smartstay:role-access-change', sync)
+    return () => window.removeEventListener('smartstay:role-access-change', sync)
+  }, [])
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -239,6 +247,11 @@ export default function StaffAccountsView() {
               <option value="storekeeper">Store Department</option>
               <option value="accountant">Accounts Department</option>
               <option value="auditor">Auditor</option>
+              {customRoles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -481,6 +494,11 @@ export default function StaffAccountsView() {
                   <option value="auditor">Auditor (Read-Only Transactions & Audit Trail)</option>
                   <option value="manager">Manager (Operations, Menu & Reports)</option>
                   <option value="admin">IT / Admin (All Registration, Menu & System Setup)</option>
+                  {customRoles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.department})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -567,6 +585,11 @@ export default function StaffAccountsView() {
                   <option value="auditor">Auditor</option>
                   <option value="manager">Manager</option>
                   <option value="admin">IT / Admin</option>
+                  {customRoles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 

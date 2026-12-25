@@ -54,6 +54,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
 
   const isSuperAdmin = staff?.role === 'super_admin'
   const [inspectedHotelId, setLocalInspectedHotelId] = useState(getInspectedHotelId)
+  const [, setRoleAccessTick] = useState(0)
   const [platformHotels, setPlatformHotels] = useState([])
   const [branding, setBranding] = useState({
     hotelName: 'SmartStay',
@@ -64,8 +65,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
 
   useEffect(() => {
     const sync = () => setLocalInspectedHotelId(getInspectedHotelId())
+    const syncRoles = () => setRoleAccessTick((t) => t + 1)
     window.addEventListener('smartstay:hotel-change', sync)
-    return () => window.removeEventListener('smartstay:hotel-change', sync)
+    window.addEventListener('smartstay:role-access-change', syncRoles)
+    return () => {
+      window.removeEventListener('smartstay:hotel-change', sync)
+      window.removeEventListener('smartstay:role-access-change', syncRoles)
+    }
   }, [])
 
   useEffect(() => {
@@ -159,6 +165,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       title: 'ADMINISTRATION',
       items: [
         { id: 'staff', label: 'Staff Accounts', icon: ShieldCheck, path: '/staff', roles: ['admin'] },
+        { id: 'roles', label: 'Roles Management', icon: ShieldCheck, path: '/roles', roles: ['admin'] },
         { id: 'payment-settings', label: 'Payment Settings', icon: Wallet, path: '/payment-settings', roles: ['admin'] },
         { id: 'room-rates', label: 'Room Rates', icon: Tags, path: '/room-rates', roles: ['admin', 'manager'] },
         { id: 'subscription', label: 'Subscription', icon: CreditCard, path: '/subscription', roles: ['admin'] },

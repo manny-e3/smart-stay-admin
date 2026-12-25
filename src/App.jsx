@@ -22,6 +22,7 @@ import GuestsView from './components/GuestsView'
 import PmsSyncView from './components/PmsSyncView'
 import RequestsView from './components/RequestsView'
 import StaffAccountsView from './components/StaffAccountsView'
+import RolesManagementView from './components/RolesManagementView'
 import HotelSettingsView from './components/HotelSettingsView'
 import PaymentsView from './components/PaymentsView'
 import PaymentSettingsView from './components/PaymentSettingsView'
@@ -45,7 +46,8 @@ import AiStaffCopilotModal from './components/AiStaffCopilotModal'
 import ReservationModal from './components/ReservationModal'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useAuth } from './context/AuthContext'
-import { canAccessPath, defaultRouteForRole } from './utils/roleAccess'
+import { api } from './services/apiClient'
+import { canAccessPath, defaultRouteForRole, setRoleConfig } from './utils/roleAccess'
 import roomsService from './services/roomsService'
 import requestsService from './services/requestsService'
 import deviceService from './services/deviceService'
@@ -53,6 +55,14 @@ import { onSocketEvent } from './services/socket'
 
 function RoleRouteGuard({ role, children }) {
   const location = useLocation()
+  const [, setVersion] = useState(0)
+
+  useEffect(() => {
+    const sync = () => setVersion((v) => v + 1)
+    window.addEventListener('smartstay:role-access-change', sync)
+    return () => window.removeEventListener('smartstay:role-access-change', sync)
+  }, [])
+
   if (role && !canAccessPath(role, location.pathname)) {
     return <Navigate to={defaultRouteForRole(role)} replace />
   }
@@ -71,6 +81,22 @@ export default function App() {
     window.addEventListener('smartstay:hotel-change', sync)
     return () => window.removeEventListener('smartstay:hotel-change', sync)
   }, [])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    if (isSuperAdmin && !inspectedHotelId) return
+    api
+      .get('/admin/settings/role-access')
+      .then((res) => {
+        if (!res || typeof res !== 'object') return
+        if ('roleAccess' in res || 'customRoles' in res) {
+          setRoleConfig({ roleAccess: res.roleAccess || {}, customRoles: res.customRoles || [] })
+        } else {
+          setRoleConfig({ roleAccess: res })
+        }
+      })
+      .catch(() => {})
+  }, [isAuthenticated, isSuperAdmin, inspectedHotelId])
 
   // Mobile navigation drawer state
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -449,8 +475,9 @@ export default function App() {
                       {/* Guest Feedback & Ratings Dashboard */}
                       <Route path="/feedback" element={<FeedbackView />} />
 
-                      {/* Staff Accounts Management */}
+                      {/* Staff Accounts & Roles Management */}
                       <Route path="/staff" element={<StaffAccountsView />} />
+                      <Route path="/roles" element={<RolesManagementView />} />
 
                       {/* Property Operations Settings */}
                       <Route path="/settings" element={<HotelSettingsView />} />
