@@ -31,6 +31,7 @@ import { getInspectedHotelId, setInspectedHotelId } from '../services/apiClient'
 import platformService from '../services/platformService'
 import settingsService from '../services/settingsService'
 import { resolvePhotoUrl } from '../utils/photoUrl'
+import { canAccessPath } from '../utils/roleAccess'
 
 const COLLAPSE_KEY = 'smartstay.sidebar.collapsed'
 
@@ -175,7 +176,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenAiCopilot }) 
       items: sec.items.filter(
         (item) =>
           (!item.minTier || currentTier >= item.minTier) &&
-          (isSuperAdmin || !item.roles || item.roles.includes(currentRole)),
+          (isSuperAdmin || canAccessPath(currentRole, item.path)),
       ),
     }))
     .filter((sec) => sec.items.length > 0)

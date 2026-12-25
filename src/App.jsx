@@ -45,10 +45,19 @@ import AiStaffCopilotModal from './components/AiStaffCopilotModal'
 import ReservationModal from './components/ReservationModal'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useAuth } from './context/AuthContext'
+import { canAccessPath, defaultRouteForRole } from './utils/roleAccess'
 import roomsService from './services/roomsService'
 import requestsService from './services/requestsService'
 import deviceService from './services/deviceService'
 import { onSocketEvent } from './services/socket'
+
+function RoleRouteGuard({ role, children }) {
+  const location = useLocation()
+  if (role && !canAccessPath(role, location.pathname)) {
+    return <Navigate to={defaultRouteForRole(role)} replace />
+  }
+  return children
+}
 
 export default function App() {
   const navigate = useNavigate()
@@ -334,11 +343,21 @@ export default function App() {
 
                   {/* Main Page Content Body */}
                   <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
+                    <RoleRouteGuard role={staff?.role}>
                     <Routes>
-                      {/* Root redirect to saved route or /rooms */}
+                      {/* Root redirect to role's home (or saved route if allowed for this role) */}
                       <Route
                         path="/"
-                        element={<Navigate to={savedRoute} replace />}
+                        element={
+                          <Navigate
+                            to={
+                              canAccessPath(staff?.role, savedRoute)
+                                ? savedRoute
+                                : defaultRouteForRole(staff?.role)
+                            }
+                            replace
+                          />
+                        }
                       />
 
                       {/* Dashboard Screen */}
@@ -459,9 +478,10 @@ export default function App() {
                       {/* Catch-all fallback */}
                       <Route
                         path="*"
-                        element={<Navigate to={isSuperAdmin ? '/platform' : '/rooms'} replace />}
+                        element={<Navigate to={defaultRouteForRole(staff?.role)} replace />}
                       />
                     </Routes>
+                    </RoleRouteGuard>
                   </main>
                 </div>
               </div>
