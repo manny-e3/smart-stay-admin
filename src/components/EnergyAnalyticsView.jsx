@@ -51,6 +51,26 @@ function buildBuckets(series, from, to, interval) {
 
 const fmt = (n, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : '—')
 
+/** Adaptive kWh formatter so small real readings (e.g. 0.0045 kWh) don't round down to "0.0". */
+const fmtKwh = (n, minDigits = 1) => {
+  if (!Number.isFinite(n)) return '—'
+  if (n === 0) return (0).toFixed(minDigits)
+  const abs = Math.abs(n)
+  if (abs >= 1) return n.toFixed(minDigits)
+  if (abs >= 0.05) return n.toFixed(Math.max(minDigits, 2))
+  if (abs >= 0.005) return n.toFixed(Math.max(minDigits, 3))
+  return n.toFixed(4)
+}
+
+function formatAxisTick(t, yMax) {
+  if (t === 0) return '0'
+  if (yMax >= 10) return t >= 10 ? String(Math.round(t)) : t.toFixed(1)
+  if (yMax >= 1) return t.toFixed(1)
+  if (yMax >= 0.1) return t.toFixed(2)
+  if (yMax >= 0.01) return t.toFixed(3)
+  return t.toFixed(4)
+}
+
 function rangeFor(timeframe, fromDate, toDate) {
   const now = new Date()
   if (fromDate || toDate) {
@@ -68,12 +88,12 @@ function rangeFor(timeframe, fromDate, toDate) {
 function ConsumptionChart({ buckets, interval, hovered, onHover }) {
   const W = 860
   const H = 230
-  const left = 48
+  const max = Math.max(0, ...buckets.map((b) => b.kwh))
+  const yMax = max > 0 ? niceCeil(max) : 1
+  const left = yMax < 0.1 ? 56 : 48
   const right = 16
   const top = 16
   const bottom = 30
-  const max = Math.max(0, ...buckets.map((b) => b.kwh))
-  const yMax = max > 0 ? niceCeil(max) : 1
   const x = (i) => left + (buckets.length <= 1 ? (W - left - right) / 2 : (i * (W - left - right)) / (buckets.length - 1))
   const y = (v) => top + (1 - v / yMax) * (H - top - bottom)
   const line = buckets.map((b, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(b.kwh).toFixed(1)}`).join(' ')
@@ -93,7 +113,7 @@ function ConsumptionChart({ buckets, interval, hovered, onHover }) {
         <g key={t}>
           <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#E2E8F0' : '#F1F5F9'} strokeDasharray={t === 0 ? undefined : '4 4'} />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#94A3B8">
-            {t >= 10 ? Math.round(t) : t.toFixed(t === 0 ? 0 : 1)}
+            {formatAxisTick(t, yMax)}
           </text>
         </g>
       ))}
@@ -260,7 +280,7 @@ export default function EnergyAnalyticsView() {
         <div className="hotel-card p-5 border-l-4 border-l-[#C9A227]">
           <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block mb-1">Total consumption</span>
           <div className="flex items-baseline gap-2">
-            <span className="font-headline font-bold text-3xl text-[#0B1F3A]">{energyData ? fmt(totalKwh) : '—'}</span>
+            <span className="font-headline font-bold text-3xl text-[#0B1F3A]">{energyData ? fmtKwh(totalKwh) : '—'}</span>
             <span className="text-xs font-semibold text-[#64748B]">kWh</span>
           </div>
           <span className={`text-[11px] font-semibold block mt-1 ${change === null ? 'text-[#64748B]' : change <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
@@ -273,7 +293,7 @@ export default function EnergyAnalyticsView() {
         <div className="hotel-card p-5 border-l-4 border-l-[#0B1F3A]">
           <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block mb-1">Average per room</span>
           <div className="flex items-baseline gap-2">
-            <span className="font-headline font-bold text-3xl text-[#0B1F3A]">{avgPerRoom === null ? '—' : fmt(avgPerRoom)}</span>
+            <span className="font-headline font-bold text-3xl text-[#0B1F3A]">{avgPerRoom === null ? '—' : fmtKwh(avgPerRoom)}</span>
             <span className="text-xs font-semibold text-[#64748B]">kWh / room</span>
           </div>
           <span className="text-[11px] text-[#64748B] block mt-1">
@@ -401,7 +421,7 @@ export default function EnergyAnalyticsView() {
               <span className="text-[#64748B]">
                 {hovered ? (
                   <>
-                    {periodLabel(hovered.key, range.interval)}: <strong className="text-[#0B1F3A]">{fmt(hovered.kwh, 2)} kWh</strong>
+                    {periodLabel(hovered.key, range.interval)}: <strong className="text-[#0B1F3A]">{fmtKwh(hovered.kwh, 2)} kWh</strong>
                   </>
                 ) : (
                   'Hover the chart to see a value'
@@ -409,7 +429,7 @@ export default function EnergyAnalyticsView() {
               </span>
               {peak && (
                 <span className="text-[#64748B]">
-                  Peak: <strong className="text-[#0B1F3A]">{periodLabel(peak.key, range.interval)}, {fmt(peak.kwh, 2)} kWh</strong>
+                  Peak: <strong className="text-[#0B1F3A]">{periodLabel(peak.key, range.interval)}, {fmtKwh(peak.kwh, 2)} kWh</strong>
                 </span>
               )}
             </div>
