@@ -150,7 +150,9 @@ export default function ProcurementView() {
       showToast(
         created?.emailSent
           ? `Purchase Order ${created.poNumber} created and emailed to vendor!`
-          : `Purchase Order ${created.poNumber} created and dispatched!`,
+          : created?.emailError
+            ? `PO ${created.poNumber} created, but email failed: ${created.emailError}`
+            : `Purchase Order ${created.poNumber} created and dispatched!`,
       )
       setNewPoModalOpen(false)
       loadData()
