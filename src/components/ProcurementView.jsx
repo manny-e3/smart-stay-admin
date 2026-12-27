@@ -51,6 +51,7 @@ export default function ProcurementView() {
   const [deliveryDate, setDeliveryDate] = useState('')
   const [poNotes, setPoNotes] = useState('')
   const [poLines, setPoLines] = useState([{ itemId: '', orderedQuantity: 10, unitPrice: 0 }])
+  const [submittingPo, setSubmittingPo] = useState(false)
 
   const [toastMessage, setToastMessage] = useState(null)
   const showToast = (msg) => {
@@ -125,6 +126,7 @@ export default function ProcurementView() {
   }
 
   const handleCreatePo = async () => {
+    if (submittingPo) return
     if (!selectedVendorId) {
       showToast('Please select a supplier vendor')
       return
@@ -137,6 +139,7 @@ export default function ProcurementView() {
     }
 
     try {
+      setSubmittingPo(true)
       const created = await procurementService.createOrder({
         vendorId: Number(selectedVendorId),
         expectedDeliveryDate: deliveryDate,
@@ -158,6 +161,8 @@ export default function ProcurementView() {
       loadData()
     } catch (err) {
       showToast(err.message || 'Failed to create PO')
+    } finally {
+      setSubmittingPo(false)
     }
   }
 
@@ -522,15 +527,17 @@ export default function ProcurementView() {
             <div className="flex items-center gap-3 pt-3 border-t border-[#F1F5F9]">
               <button
                 onClick={() => setNewPoModalOpen(false)}
+                disabled={submittingPo}
                 className="btn-secondary flex-1 text-xs"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreatePo}
-                className="btn-primary flex-1 text-xs"
+                disabled={submittingPo}
+                className="btn-primary flex-1 text-xs disabled:opacity-60"
               >
-                Submit Purchase Order
+                {submittingPo ? 'Submitting...' : 'Submit Purchase Order'}
               </button>
             </div>
           </div>
