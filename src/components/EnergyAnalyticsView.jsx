@@ -49,26 +49,26 @@ function buildBuckets(series, from, to, interval) {
   return out
 }
 
-const fmt = (n, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : '—')
+const fmt = (n, digits = 2) => (Number.isFinite(n) ? n.toFixed(digits) : '—')
 
-/** Adaptive kWh formatter so small real readings (e.g. 0.0045 kWh) don't round down to "0.0". */
-const fmtKwh = (n, minDigits = 1) => {
-  if (!Number.isFinite(n)) return '—'
-  if (n === 0) return (0).toFixed(minDigits)
-  const abs = Math.abs(n)
-  if (abs >= 1) return n.toFixed(minDigits)
-  if (abs >= 0.05) return n.toFixed(Math.max(minDigits, 2))
-  if (abs >= 0.005) return n.toFixed(Math.max(minDigits, 3))
-  return n.toFixed(4)
+/** Always format kWh totals/peaks to 2 decimal places (e.g. 5.54 kWh). */
+const fmtKwh = (n) => (Number.isFinite(n) ? n.toFixed(2) : '—')
+
+/** Whole-number Y-axis tick label (no decimals). */
+function formatAxisTick(t) {
+  return String(Math.round(t))
 }
 
-function formatAxisTick(t, yMax) {
-  if (t === 0) return '0'
-  if (yMax >= 10) return t >= 10 ? String(Math.round(t)) : t.toFixed(1)
-  if (yMax >= 1) return t.toFixed(1)
-  if (yMax >= 0.1) return t.toFixed(2)
-  if (yMax >= 0.01) return t.toFixed(3)
-  return t.toFixed(4)
+/** Whole-number ceiling divisible by 4 so all 5 Y-axis ticks (0, 25%, 50%, 75%, 100%) are clean integers. */
+function niceWholeCeil(v) {
+  if (v <= 4) return 4
+  const step = Math.ceil(v / 4)
+  if (step <= 5) return step * 4
+  const p = 10 ** Math.floor(Math.log10(step))
+  for (const m of [1, 2, 2.5, 5, 10]) {
+    if (step <= m * p) return Math.round(m * p) * 4
+  }
+  return 10 * p * 4
 }
 
 function rangeFor(timeframe, fromDate, toDate) {
@@ -84,19 +84,20 @@ function rangeFor(timeframe, fromDate, toDate) {
   return { from: new Date(now.getTime() - tf.span), to: now, interval: tf.interval }
 }
 
-/** Area chart of kWh per bucket, scaled to the data. */
-function ConsumptionChart({ buckets, interval, hovered, onHover }) {
+/** Area chart of energy per bucket, scaled to whole-number Y-axis ticks (Wh for small loads, kWh for >= 1 kWh). */
+function ConsumptionChart({ buckets, interval, hovered, onHover, useWh }) {
   const W = 860
   const H = 230
-  const max = Math.max(0, ...buckets.map((b) => b.kwh))
-  const yMax = max > 0 ? niceCeil(max) : 1
-  const left = yMax < 0.1 ? 56 : 48
+  const scale = useWh ? 1000 : 1
+  const max = Math.max(0, ...buckets.map((b) => b.kwh * scale))
+  const yMax = niceWholeCeil(max)
+  const left = 48
   const right = 16
   const top = 16
   const bottom = 30
   const x = (i) => left + (buckets.length <= 1 ? (W - left - right) / 2 : (i * (W - left - right)) / (buckets.length - 1))
   const y = (v) => top + (1 - v / yMax) * (H - top - bottom)
-  const line = buckets.map((b, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(b.kwh).toFixed(1)}`).join(' ')
+  const line = buckets.map((b, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(b.kwh * scale).toFixed(1)}`).join(' ')
   const area = buckets.length ? `${line} L ${x(buckets.length - 1)} ${H - bottom} L ${x(0)} ${H - bottom} Z` : ''
   const labelEvery = Math.max(1, Math.ceil(buckets.length / 8))
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => yMax * f)
@@ -113,7 +114,7 @@ function ConsumptionChart({ buckets, interval, hovered, onHover }) {
         <g key={t}>
           <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#E2E8F0' : '#F1F5F9'} strokeDasharray={t === 0 ? undefined : '4 4'} />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#94A3B8">
-            {formatAxisTick(t, yMax)}
+            {formatAxisTick(t)}
           </text>
         </g>
       ))}
@@ -122,7 +123,7 @@ function ConsumptionChart({ buckets, interval, hovered, onHover }) {
       {buckets.map((b, i) => (
         <g key={b.key} onMouseEnter={() => onHover(b)} onMouseLeave={() => onHover(null)} className="cursor-pointer">
           <rect x={x(i) - 10} y={top} width="20" height={H - top - bottom} fill="transparent" />
-          <circle cx={x(i)} cy={y(b.kwh)} r={hovered?.key === b.key ? 5.5 : buckets.length > 40 ? 0 : 3.5} fill={hovered?.key === b.key ? '#0B1F3A' : '#C9A227'} stroke="white" strokeWidth="1.5" />
+          <circle cx={x(i)} cy={y(b.kwh * scale)} r={hovered?.key === b.key ? 5.5 : buckets.length > 40 ? 0 : 3.5} fill={hovered?.key === b.key ? '#0B1F3A' : '#C9A227'} stroke="white" strokeWidth="1.5" />
           {i % labelEvery === 0 && (
             <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748B">
               {periodLabel(b.key, interval, true)}
@@ -132,12 +133,6 @@ function ConsumptionChart({ buckets, interval, hovered, onHover }) {
       ))}
     </svg>
   )
-}
-
-function niceCeil(v) {
-  const p = 10 ** Math.floor(Math.log10(v))
-  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p
-  return 10 * p
 }
 
 export default function EnergyAnalyticsView() {
@@ -217,7 +212,8 @@ export default function EnergyAnalyticsView() {
   const change = previousKwh > 0 ? ((totalKwh - previousKwh) / previousKwh) * 100 : null
   const roomsReporting = Number(energyData?.roomsReporting || 0)
   const avgPerRoom = roomsReporting > 0 ? totalKwh / roomsReporting : null
-  const meters = energyData?.meters || { total: 0, online: 0, liveKw: 0, liveVoltage: null }
+  const meters = energyData?.meters || { total: 0, online: 0, liveKw: 0, liveWatts: 0, liveVoltage: null }
+  const liveWatts = meters.liveWatts != null ? Math.round(Number(meters.liveWatts)) : Math.round(Number(meters.liveKw || 0) * 1000)
   const hasData = totalKwh > 0 || (energyData?.series || []).length > 0
 
   const buckets = useMemo(
@@ -225,6 +221,8 @@ export default function EnergyAnalyticsView() {
     [energyData, range],
   )
   const peak = buckets.reduce((best, b) => (b.kwh > (best?.kwh ?? 0) ? b : best), null)
+  const maxBucketKwh = Math.max(0, ...buckets.map((b) => b.kwh))
+  const useWh = maxBucketKwh > 0 && maxBucketKwh < 1
 
   const top10 = energyData?.top10 || []
   const maxRoomKwh = Math.max(0, ...top10.map((r) => Number(r.kwh) || 0))
@@ -306,8 +304,10 @@ export default function EnergyAnalyticsView() {
             <Zap className="w-3 h-3" /> Live load
           </span>
           <div className="flex items-baseline gap-2">
-            <span className="font-headline font-bold text-3xl text-emerald-700">{meters.online > 0 ? fmt(meters.liveKw, 2) : '—'}</span>
-            <span className="text-xs font-semibold text-[#64748B]">kW</span>
+            <span className="font-headline font-bold text-3xl text-emerald-700">
+              {meters.online > 0 ? (liveWatts >= 1000 ? fmt(liveWatts / 1000, 2) : String(liveWatts)) : '—'}
+            </span>
+            <span className="text-xs font-semibold text-[#64748B]">{meters.online > 0 && liveWatts >= 1000 ? 'kW' : 'W'}</span>
           </div>
           <span className="text-[11px] text-[#64748B] block mt-1">
             {meters.online > 0 ? 'Power being drawn right now' : 'No meter is reporting right now'}
@@ -320,7 +320,7 @@ export default function EnergyAnalyticsView() {
           </span>
           <div className="flex items-baseline gap-2">
             <span className="font-headline font-bold text-3xl text-amber-600">
-              {meters.online > 0 && meters.liveVoltage != null ? fmt(Number(meters.liveVoltage), 1) : '—'}
+              {meters.online > 0 && meters.liveVoltage != null ? String(Math.round(Number(meters.liveVoltage))) : '—'}
             </span>
             <span className="text-xs font-semibold text-[#64748B]">V</span>
           </div>
@@ -392,7 +392,7 @@ export default function EnergyAnalyticsView() {
               <div>
                 <h3 className="font-headline font-bold text-base text-[#0B1F3A]">Consumption over time</h3>
                 <p className="text-xs text-[#64748B] mt-0.5">
-                  kWh per {range.interval === 'hour' ? 'hour' : 'day'}, all {groupBy === 'floor' ? 'floors' : 'rooms'}, {periodName}
+                  {useWh ? 'Wh' : 'kWh'} per {range.interval === 'hour' ? 'hour' : 'day'}, all {groupBy === 'floor' ? 'floors' : 'rooms'}, {periodName}
                 </p>
               </div>
               {meters.online > 0 && (
@@ -406,7 +406,7 @@ export default function EnergyAnalyticsView() {
                   <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading readings...
                 </div>
               ) : hasData ? (
-                <ConsumptionChart buckets={buckets} interval={range.interval} hovered={hovered} onHover={setHovered} />
+                <ConsumptionChart buckets={buckets} interval={range.interval} hovered={hovered} onHover={setHovered} useWh={useWh} />
               ) : (
                 <div className="h-full flex flex-col items-center justify-center text-center text-xs text-[#64748B] gap-1">
                   <span className="font-semibold text-[#0B1F3A]">No meter readings for the {periodName}</span>
@@ -421,7 +421,10 @@ export default function EnergyAnalyticsView() {
               <span className="text-[#64748B]">
                 {hovered ? (
                   <>
-                    {periodLabel(hovered.key, range.interval)}: <strong className="text-[#0B1F3A]">{fmtKwh(hovered.kwh, 2)} kWh</strong>
+                    {periodLabel(hovered.key, range.interval)}:{' '}
+                    <strong className="text-[#0B1F3A]">
+                      {useWh ? `${Math.round(hovered.kwh * 1000)} Wh` : `${fmtKwh(hovered.kwh)} kWh`}
+                    </strong>
                   </>
                 ) : (
                   'Hover the chart to see a value'
@@ -429,7 +432,7 @@ export default function EnergyAnalyticsView() {
               </span>
               {peak && (
                 <span className="text-[#64748B]">
-                  Peak: <strong className="text-[#0B1F3A]">{periodLabel(peak.key, range.interval)}, {fmtKwh(peak.kwh, 2)} kWh</strong>
+                  Peak: <strong className="text-[#0B1F3A]">{periodLabel(peak.key, range.interval)}, {fmtKwh(peak.kwh)} kWh</strong>
                 </span>
               )}
             </div>

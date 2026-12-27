@@ -15,6 +15,7 @@ import {
   Star,
   RefreshCw,
   X,
+  Trash2,
 } from 'lucide-react'
 import procurementService from '../services/procurementService'
 import inventoryService from '../services/inventoryService'
@@ -29,6 +30,8 @@ export default function ProcurementView() {
   // Modals
   const [newPoModalOpen, setNewPoModalOpen] = useState(false)
   const [newVendorModalOpen, setNewVendorModalOpen] = useState(false)
+  const [vendorToDelete, setVendorToDelete] = useState(null)
+  const [deletingVendor, setDeletingVendor] = useState(false)
   const [receiveModalOpen, setReceiveModalOpen] = useState(false)
   const [activePoDetail, setActivePoDetail] = useState(null)
 
@@ -105,6 +108,22 @@ export default function ProcurementView() {
     }
   }
 
+  const handleConfirmDeleteVendor = async () => {
+    if (!vendorToDelete) return
+    try {
+      setDeletingVendor(true)
+      await procurementService.deleteVendor(vendorToDelete.id)
+      showToast(`Vendor "${vendorToDelete.company_name}" removed`)
+      if (String(selectedVendorId) === String(vendorToDelete.id)) setSelectedVendorId('')
+      setVendorToDelete(null)
+      await loadData()
+    } catch (err) {
+      showToast(err.message || 'Failed to delete vendor')
+    } finally {
+      setDeletingVendor(false)
+    }
+  }
+
   const handleCreatePo = async () => {
     if (!selectedVendorId) {
       showToast('Please select a supplier vendor')
@@ -128,7 +147,11 @@ export default function ProcurementView() {
           unitPrice: Number(l.unitPrice),
         })),
       })
-      showToast(`Purchase Order ${created.poNumber} created and dispatched!`)
+      showToast(
+        created?.emailSent
+          ? `Purchase Order ${created.poNumber} created and emailed to vendor!`
+          : `Purchase Order ${created.poNumber} created and dispatched!`,
+      )
       setNewPoModalOpen(false)
       loadData()
     } catch (err) {
@@ -215,19 +238,29 @@ export default function ProcurementView() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {vendors.map((v) => (
             <div key={v.id} className="hotel-card p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-headline font-bold text-sm text-[#0B1F3A]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-headline font-bold text-sm text-[#0B1F3A] truncate">
                     {v.company_name}
                   </h3>
-                  <span className="text-[11px] text-[#64748B] block mt-0.5">
+                  <span className="text-[11px] text-[#64748B] block mt-0.5 truncate">
                     Attn: {v.contact_name || 'Accounts Representative'}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706] flex items-center gap-1">
-                  <Star className="w-3 h-3 fill-[#D97706]" />
-                  <span>{v.rating || '4.5'}</span>
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706] flex items-center gap-1">
+                    <Star className="w-3 h-3 fill-[#D97706]" />
+                    <span>{v.rating || '4.5'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setVendorToDelete(v)}
+                    title={`Delete ${v.company_name}`}
+                    className="p-1.5 rounded-lg text-[#94A3B8] hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1.5 text-xs text-[#64748B] border-t border-[#F1F5F9] pt-2.5">
@@ -613,6 +646,49 @@ export default function ProcurementView() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Delete Vendor Confirmation Modal */}
+      {vendorToDelete && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingVendor && setVendorToDelete(null)}
+        >
+          <div
+            className="hotel-card w-full max-w-sm p-6 space-y-4 bg-white animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-headline font-bold text-base text-[#0B1F3A]">Delete Vendor</h3>
+                <p className="text-xs text-[#64748B] mt-1">
+                  Remove <strong className="text-[#0B1F3A]">{vendorToDelete.company_name}</strong> from your active supplier list? Existing purchase orders will stay in your history.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 pt-2 border-t border-[#F1F5F9]">
+              <button
+                type="button"
+                onClick={() => setVendorToDelete(null)}
+                disabled={deletingVendor}
+                className="btn-secondary flex-1 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteVendor}
+                disabled={deletingVendor}
+                className="flex-1 text-xs font-bold px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {deletingVendor ? 'Removing...' : 'Delete Vendor'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

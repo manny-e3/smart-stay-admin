@@ -10,6 +10,10 @@ export const procurementService = {
     return await api.post('/admin/procurement/vendors', vendorData)
   },
 
+  async deleteVendor(id) {
+    return await api.delete(`/admin/procurement/vendors/${id}`)
+  },
+
   async getOrders(status) {
     const params = status ? { status } : {}
     const data = await api.get('/admin/procurement/orders', params)
